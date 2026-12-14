@@ -43,8 +43,6 @@ settings:
     calls: Appels
     calendar: Calendrier
     devices: Appareils
-    agents: Agents
-    mcp: MCP
     help: Aide
     about: À propos
   help:
@@ -216,13 +214,11 @@ rail:
   teams: Teams
   calendar: Calendrier
   calls: Appels
-  agents: Agents
   shortcut_activity: Ouvrir Activité
   shortcut_chats: Afficher les conversations
   shortcut_channels: Afficher les canaux
   shortcut_calendar: Ouvrir Calendrier
   shortcut_calls: Afficher les appels
-  shortcut_agents: Ouvrir Agents
 app_menu:
   about: "À propos de %{app}"
   settings: Paramètres…
@@ -572,47 +568,6 @@ calendar:
     m10: Octobre
     m11: Novembre
     m12: Décembre
-agents:
-  start:
-    new_session: Nouvelle session
-    recent_sessions: Sessions récentes
-    other_sessions: Autres sessions
-    recent: Récent
-    browse: Parcourir...
-    session: Session
-    working_dir: Dossier de travail
-    message_to_session: Message à la session
-    extra_instructions: Instructions supplémentaires (facultatif)
-    show_prompt: "Afficher l'invite"
-    send: Envoyer
-    allow_and_start: Autoriser et démarrer
-    start: Démarrer
-    message_placeholder: Saisissez le message à envoyer
-    chat_invisible: Les agents ne peuvent pas encore voir cette conversation.
-    extra_placeholder: "p. ex. seulement le backend, ouvrir une PR une fois terminé"
-    action_default: "valeur par défaut de l'action"
-    from_session: de la session
-    other_distro: "Ce dossier se trouve dans une autre distribution WSL que l'agent"
-  panel:
-    empty: "Aucune exécution d'agent pour l'instant. Survolez un message et cliquez sur le bouton robot."
-    running: En cours
-    show: Afficher
-  settings:
-    note: "Les agents reçoivent le message, son expéditeur et jusqu'à 20 messages précédents. Rien n'est envoyé à Teams sans vous."
-    on_this_computer: SUR CET ORDINATEUR
-    scan_again: Analyser à nouveau
-    no_cli_found: "Aucune CLI Claude, Copilot, Codex, Cursor ou Antigravity n'attend d'être ajoutée."
-    agents_header: AGENTS
-    actions_header: ACTIONS, DANS CET ORDRE DANS LE MENU
-    write_with: Écrire avec
-    rewrite_hint: "Réécrit dans la zone de rédaction et dans l'îlot de l'assistant de conversation. Microsoft Copilot nécessite la licence."
-    answer_with: "Répondre avec %{name}"
-    new_action: Nouvelle action
-    custom_agent: Agent personnalisé
-    unknown_agent: Agent inconnu
-  toast:
-    open_chat: Ouvrir la conversation
-    review: Vérifier
 auth:
   sign_in: Se connecter
   splash:
@@ -662,7 +617,6 @@ sidebar:
   pinned: Épinglés
   quick_views: Affichages rapides
   teams: Teams
-  proposal_from: "Proposition de %{agent}"
   show_message_previews: Afficher les aperçus des messages
   mark_all_read: Tout marquer comme lu
   collapse_all: Réduire toutes les sections

@@ -11,14 +11,12 @@ mod external_people;
 mod folders;
 mod image_files;
 mod images;
-mod meeting_proposals;
 mod messages;
 mod meta;
 mod migrations;
 mod models;
 mod outbox;
 mod presence;
-mod proposals;
 mod read_horizons;
 mod search;
 mod sidebar;
@@ -38,8 +36,7 @@ pub use error::{Error, Result};
 pub use image_files::ImageFileCache;
 pub use migrations::latest_version;
 pub use models::{
-    ActivityRecord, AgentMeetingRecord, AgentProposalMention, AgentProposalRecord,
-    AgentReactionRecord, AttachmentImage, AvatarRecord, BOT_MRI_PREFIX, ChannelLayoutRecord,
+    ActivityRecord, AttachmentImage, AvatarRecord, BOT_MRI_PREFIX, ChannelLayoutRecord,
     ChannelMentions, ChannelNotificationLevel, ChannelNotifications, ChannelReadState,
     ChannelRecord, ChannelTabRecord, ChatPreview, ChatRecord, ConversationHit, DraftRecord,
     FolderRecord, ImageRecord, MemberRecord, MessageImportance, MessageRecord, OutboxRecord,

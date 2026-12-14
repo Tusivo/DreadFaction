@@ -1,4 +1,3 @@
-mod agent_toast;
 mod center;
 #[cfg(target_os = "linux")]
 mod desktop_history;

@@ -32,11 +32,9 @@ app-base = { path = "crates/app-base" }
 app-call-model = { path = "crates/app-call-model" }
 app-state = { path = "crates/app-state" }
 app-ui-kit = { path = "crates/app-ui-kit" }
-agents = { path = "crates/agents" }
 session = { path = "crates/session" }
 graph = { path = "crates/graph" }
 store = { path = "crates/store" }
-mcp = { path = "crates/mcp" }
 teams-core = { path = "crates/core" }
 gpui-kit = "=0.7.1"
 reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.8" }

@@ -308,7 +308,7 @@ pub fn decide(settings: &Settings, incoming: &Incoming, environment: Environment
     }
 }
 
-pub fn decide_proposal(
+pub fn decide_own_feature(
     settings: &Settings,
     desktop: DesktopNotifications,
     environment: Environment,
@@ -430,9 +430,9 @@ mod tests {
     }
 
     #[test]
-    fn proposals_toast_like_messages_but_ignore_chat_mute() {
+    fn own_features_toast_like_messages_but_ignore_chat_mute() {
         let settings = Settings::default();
-        let shown = decide_proposal(
+        let shown = decide_own_feature(
             &settings,
             DesktopNotifications::default(),
             Environment::default(),
@@ -453,12 +453,12 @@ mod tests {
             },
         ] {
             assert_eq!(
-                decide_proposal(&settings, DesktopNotifications::default(), environment),
+                decide_own_feature(&settings, DesktopNotifications::default(), environment),
                 SILENT
             );
         }
         assert_eq!(
-            decide_proposal(&settings, DesktopNotifications::Off, Environment::default()),
+            decide_own_feature(&settings, DesktopNotifications::Off, Environment::default()),
             SILENT
         );
     }

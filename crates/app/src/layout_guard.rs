@@ -183,7 +183,6 @@ mod frames {
     use crate::settings::{item_selector, label, label_selector, metrics};
     use crate::settings_section::SettingsSection;
     use crate::user_activity::UserInput;
-    use crate::views::activity_panel::ACTIVITY_PROPOSALS_TAG;
     use crate::views::call_mic_meter::MIC_LEVEL_TAG;
     use crate::views::call_transcript::TranscriptPanel;
     use crate::views::call_view::{CHAT_PANEL_TAG, SIDE_PANEL_HANDLE_TAG};
@@ -223,13 +222,11 @@ mod frames {
     use crate::views::post_card::{
         POST_AVATAR_TAG, POST_BODY_TAG, POST_CARD_TAG, POST_FOOTER_AVATAR_TAG,
     };
-    use crate::views::proposal_card::{PROPOSAL_BUTTONS, PROPOSAL_CARD, PROPOSAL_THUMBNAILS};
-    use crate::views::reaction_proposal_pill::REACTION_PILL;
     use crate::views::recap_tab::RECAP_REGION;
     use crate::views::shell::{AppShell, LastViewWaits, Startup, bind_keys, install_globals};
     use crate::views::shortcuts::{
-        ClearChatFilters, FilterMutedChats, FindInChat, OpenActivity, OpenAgents, OpenCalendar,
-        OpenCallsTab, OpenChannelsTab, OpenChatFilter, OpenChatsTab, OpenSaved,
+        ClearChatFilters, FilterMutedChats, FindInChat, OpenActivity, OpenCalendar, OpenCallsTab,
+        OpenChannelsTab, OpenChatFilter, OpenChatsTab, OpenSaved,
     };
     use crate::views::sidebar::SIDEBAR_SCROLL_DIVIDER;
     use crate::views::sidebar::chat_filter_bar::{
@@ -281,7 +278,6 @@ mod frames {
         "shell/islands/main/call-header/controls/mic",
         "shell/islands/main/call-header/leave",
     ];
-    const AGENTS_LIST: &str = "shell/islands/sidebar/agents";
     const CALENDAR: &str = "shell/islands/calendar";
     use crate::views::calendar_picker::{CALENDAR_PANE_TAG, MINI_MONTH_TAG};
     use crate::views::calendar_view::{
@@ -334,16 +330,9 @@ mod frames {
     const OWN_STATUS: &str = "shell/title-bar/own-status";
     const RECAP_TAB: &str = "shell/islands/main/recap-tab";
     const RECAP_MEETING_CHAT: &str = "demo-chat-meeting-standup";
-    const PROPOSAL_CHAT: &str = "demo-chat-release";
     const REACTION_CHAT: &str = "demo-chat-mara";
     const IMPORTANCE_CHATS: [&str; 2] = ["demo-chat-priya", "demo-chat-atlas"];
     const IMPORTANCE_LABEL_INSET_X: f32 = 12.;
-    const AGENT_TAGS: [&str; 4] = [
-        PROPOSAL_CARD,
-        PROPOSAL_THUMBNAILS,
-        PROPOSAL_BUTTONS,
-        REACTION_PILL,
-    ];
     const SETTINGS_TAGS: &[&str] = &[
         "settings",
         "settings/nav",
@@ -391,11 +380,8 @@ mod frames {
         content: SETTINGS_CONTENT,
         edges: &[Edge::Left, Edge::Bottom],
     };
-    const SCROLLED_INSET_ALLOWLIST: &[(SettingsSection, &str)] = &[(
-        SettingsSection::Agents,
-        "Agents pages carry their own PAGE_PADDING side inset, the body narrows its side padding to keep the text edge",
-    )];
-    const SETTINGS_SECTIONS: [SettingsSection; 11] = [
+    const SCROLLED_INSET_ALLOWLIST: &[(SettingsSection, &str)] = &[];
+    const SETTINGS_SECTIONS: [SettingsSection; 9] = [
         SettingsSection::General,
         SettingsSection::Notifications,
         SettingsSection::Appearance,
@@ -403,8 +389,6 @@ mod frames {
         SettingsSection::Calls,
         SettingsSection::Calendar,
         SettingsSection::Devices,
-        SettingsSection::Agents,
-        SettingsSection::Mcp,
         SettingsSection::Help,
         SettingsSection::About,
     ];
@@ -655,8 +639,6 @@ mod frames {
             .chain(SHARE_GUARDED)
             .chain(CONSULT_GUARDED)
             .chain([
-                &ACTIVITY_PROPOSALS_TAG,
-                &AGENTS_LIST,
                 &CALENDAR,
                 &CALENDAR_HEADER_TAG,
                 &CALENDAR_DAY_HEADERS_TAG,
@@ -669,7 +651,6 @@ mod frames {
                 &RECAP_REGION,
                 &PEOPLE_PANEL,
             ])
-            .chain(&AGENT_TAGS)
             .chain(SETTINGS_TAGS)
             .chain(MEMBERS_TAGS)
             .chain(EDGE_DIVIDERS)
@@ -754,19 +735,11 @@ mod frames {
     }
 
     fn mount(cx: &mut TestAppContext) -> (gpui_kit::AnyWindowHandle, Entity<AppState>) {
-        mount_with(cx, false)
-    }
-
-    fn mount_with(
-        cx: &mut TestAppContext,
-        agent_api: bool,
-    ) -> (gpui_kit::AnyWindowHandle, Entity<AppState>) {
-        mount_prepared(cx, agent_api, |_, _| {})
+        mount_prepared(cx, |_, _| {})
     }
 
     fn mount_prepared(
         cx: &mut TestAppContext,
-        agent_api: bool,
         prepare: impl FnOnce(&Entity<AppState>, &mut App),
     ) -> (gpui_kit::AnyWindowHandle, Entity<AppState>) {
         cx.update(gpui_kit::init);
@@ -776,9 +749,6 @@ mod frames {
             let store = Store::open_in_memory().expect("in-memory store");
             demo::seed(&store);
             let store = Arc::new(store);
-            if agent_api {
-                crate::agent_api::init(store.clone(), true, cx);
-            }
             let mode = Mode {
                 demo: true,
                 read_only: false,
@@ -787,7 +757,6 @@ mod frames {
             };
             let state = cx.new(|_| AppState::new(store, mode));
             install_globals(&state, UserInput::new(), cx);
-            crate::agents::install(state.clone(), cx);
             demo::start_session(&state, cx);
             prepare(&state, cx);
             let shared_state = state.clone();
@@ -809,7 +778,7 @@ mod frames {
     /// Starts with `saved` as the view of the last run and closes the window again. Returns the
     /// conversation the start opened and the view the close saved.
     fn reopen(cx: &mut TestAppContext, saved: &LastView) -> (Option<Selection>, Option<LastView>) {
-        let (window, state) = mount_prepared(cx, false, |state, cx| {
+        let (window, state) = mount_prepared(cx, |state, cx| {
             state.update(cx, |state, _| {
                 // The demo session opens a chat on its own; a real start opens none.
                 state.selection = None;
@@ -917,7 +886,7 @@ mod frames {
     #[gpui_kit::test]
     fn leaving_a_restored_calendar_forgets_the_chat_nobody_opened(cx: &mut TestAppContext) {
         let saved = last_view("calendar", "demo-chat-priya", None);
-        let (window, state) = mount_prepared(cx, false, |state, cx| {
+        let (window, state) = mount_prepared(cx, |state, cx| {
             state.update(cx, |state, _| {
                 state.selection = None;
                 reopen_view::save(&state.store, &saved);
@@ -1076,7 +1045,6 @@ mod frames {
                     Some(|visual| visual.dispatch_action(OpenCalendar)),
                 ),
                 Screen::Tab("calls", Some(|visual| visual.dispatch_action(OpenCallsTab))),
-                Screen::Tab("agents", Some(|visual| visual.dispatch_action(OpenAgents))),
                 Screen::Prejoin,
                 Screen::StatusMenu,
                 Screen::Call,
@@ -1159,6 +1127,9 @@ mod frames {
                         ("call-consult", false)
                     }
                     Screen::StatusMenu => {
+                        // The pages before this one hide the sidebar.
+                        visual.dispatch_action(OpenChatsTab);
+                        visual.run_until_parked();
                         let tags = collect(&mut visual, None);
                         let button = tags
                             .iter()
@@ -1231,7 +1202,6 @@ mod frames {
                             expected.retain(|path| *path != CALLS_SPEED_DIAL);
                         }
                     }
-                    "agents" => expected.push(AGENTS_LIST),
                     "calendar" => {
                         expected.retain(|path| {
                             !matches!(*path, "shell/islands/sidebar" | "shell/islands/main")
@@ -3138,7 +3108,7 @@ mod frames {
     }
 
     fn check_settings_dialog(cx: &mut TestAppContext, sections: &[SettingsSection]) {
-        let (handle, state) = mount_with(cx, true);
+        let (handle, state) = mount_prepared(cx, |_, _| {});
         let mut visual = VisualTestContext::from_window(handle, cx);
         for (width, height) in SIZES.into_iter().chain([(960., 640.)]) {
             visual.simulate_resize(size(px(width), px(height)));
@@ -3208,9 +3178,7 @@ mod frames {
                 visual.debug_bounds(label_path),
                 visual.debug_bounds(item_path),
             ) else {
-                if section != SettingsSection::Agents {
-                    found.push((label_path.to_owned(), "not rendered".to_owned()));
-                }
+                found.push((label_path.to_owned(), "not rendered".to_owned()));
                 continue;
             };
             let text = label(section);
@@ -4494,28 +4462,6 @@ mod frames {
     }
 
     #[gpui_kit::test]
-    fn agent_proposals_in_activity_stay_inside_the_sidebar(cx: &mut TestAppContext) {
-        let (handle, _) = mount_with(cx, true);
-        let mut visual = VisualTestContext::from_window(handle, cx);
-        visual.dispatch_action(OpenActivity);
-        for (width, height) in SIZES {
-            visual.simulate_resize(size(px(width), px(height)));
-            let window = Bounds {
-                origin: point(px(0.), px(0.)),
-                size: size(px(width), px(height)),
-            };
-            let tags = collect(&mut visual, Some(ACTIVITY_PROPOSALS_TAG));
-            let mut expected = GUARDED.to_vec();
-            expected.push(ACTIVITY_PROPOSALS_TAG);
-            let found: Vec<String> = violations(&tags, window, &expected)
-                .into_iter()
-                .map(|(key, message)| format!("{width}x{height}:{key}: {message}"))
-                .collect();
-            assert!(found.is_empty(), "{}", found.join("\n"));
-        }
-    }
-
-    #[gpui_kit::test]
     fn delivery_options_label_and_banner_line_up_with_the_composer(cx: &mut TestAppContext) {
         const DELIVERY_TAGS: [&str; 5] = [
             COMPOSER_BOX_TAG,
@@ -4605,7 +4551,7 @@ mod frames {
 
     #[gpui_kit::test]
     fn importance_label_sits_inside_its_bubble_on_the_text_edge(cx: &mut TestAppContext) {
-        let (handle, state) = mount_with(cx, true);
+        let (handle, state) = mount_prepared(cx, |_, _| {});
         let mut visual = VisualTestContext::from_window(handle, cx);
         for (width, height) in SIZES {
             visual.simulate_resize(size(px(width), px(height)));
@@ -4639,37 +4585,6 @@ mod frames {
                     "{chat}@{width}x{height}: label inset left {left} top {top} in {}",
                     describe(bubble)
                 );
-            }
-        }
-    }
-
-    #[gpui_kit::test]
-    fn agent_proposals_stay_inside_the_main_island(cx: &mut TestAppContext) {
-        let (handle, state) = mount_with(cx, true);
-        let mut visual = VisualTestContext::from_window(handle, cx);
-        for (width, height) in SIZES {
-            visual.simulate_resize(size(px(width), px(height)));
-            let window = Bounds {
-                origin: point(px(0.), px(0.)),
-                size: size(px(width), px(height)),
-            };
-            for (chat, expected_tags) in [
-                (PROPOSAL_CHAT, &AGENT_TAGS[..3]),
-                (REACTION_CHAT, &AGENT_TAGS[3..]),
-            ] {
-                visual.update(|_, cx| {
-                    state.update(cx, |state, cx| {
-                        state.select(Selection::Chat(chat.to_owned()), cx)
-                    })
-                });
-                let tags = collect(&mut visual, Some(expected_tags[0]));
-                let mut expected = GUARDED.to_vec();
-                expected.extend(expected_tags);
-                let found: Vec<String> = violations(&tags, window, &expected)
-                    .into_iter()
-                    .map(|(key, message)| format!("{chat}@{width}x{height}:{key}: {message}"))
-                    .collect();
-                assert!(found.is_empty(), "{}", found.join("\n"));
             }
         }
     }
@@ -5413,11 +5328,6 @@ const OUTLINE_ALLOWLIST: &[(&str, &str, &str)] = &[
         "notify/ring_view.rs",
         "theme::green()",
         "state signal (pulsing ring around the caller while it rings), not a resting outline",
-    ),
-    (
-        "settings/mcp.rs",
-        "theme::border_strong()",
-        "outlined button, not a surface",
     ),
     (
         "settings/rows.rs",

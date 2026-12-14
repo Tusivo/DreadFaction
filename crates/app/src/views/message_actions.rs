@@ -23,24 +23,14 @@ use crate::share_outlook::SHARE_TO_OUTLOOK_LABEL;
 use crate::theme::{self, ElevatedSurface as _};
 
 const TRANSLATION_LABEL: &str = "Translation";
-const AGENTS_LABEL: &str = "Agents";
 const BAR_BUTTON: f32 = 30.;
 const BAR_PADDING: f32 = 3.;
 const BAR_ICON: f32 = 16.;
-const DELEGATE_ITEM_WIDTH: f32 = 188.;
-const DELEGATE_AGENT_SIZE: f32 = 11.;
 const ADD_REACTION_ICON: f32 = 15.;
 const ADD_REACTION_EXTRA_WIDTH: f32 = 8.;
 
 pub type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 pub type OpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
-
-#[derive(Clone)]
-pub struct DelegateEntry {
-    pub label: String,
-    pub agent_name: String,
-    pub action: Action,
-}
 
 pub struct MessageMenu {
     pub key: String,
@@ -63,8 +53,6 @@ pub struct MessageMenu {
     pub delete: Option<Action>,
     pub mark_unread: Option<Action>,
     pub refresh_card: Option<Action>,
-    pub delegate: Vec<DelegateEntry>,
-    pub manage_agents: Option<Action>,
     pub pin: OpenChange,
     pub hover: HoverChange,
     pub picker: Entity<ReactionPicker>,
@@ -220,8 +208,6 @@ pub struct MenuActions {
     mark_unread: Option<Action>,
     refresh_card: Option<Action>,
     share_to_outlook: Option<Action>,
-    delegate: Vec<DelegateEntry>,
-    manage_agents: Option<Action>,
 }
 
 impl MenuActions {
@@ -245,12 +231,10 @@ impl MenuActions {
             mark_unread: menu.mark_unread.clone(),
             refresh_card: menu.refresh_card.clone(),
             share_to_outlook: menu.share_to_outlook.clone(),
-            delegate: menu.delegate.clone(),
-            manage_agents: menu.manage_agents.clone(),
         }
     }
 
-    /// The right-click menu adds Reply on top and the agent actions as a submenu; the toolbar has its own buttons for both.
+    /// The right-click menu adds Reply on top; the toolbar has its own button for it.
     pub fn fill(
         &self,
         popup: PopupMenu,
@@ -265,16 +249,6 @@ impl MenuActions {
                     PopupMenuItem::new("Reply")
                         .icon(IconName::Reply)
                         .on_click(move |_, window, cx| reply(window, cx)),
-                );
-            }
-            if !self.delegate.is_empty() {
-                let (entries, manage_agents) = (self.delegate.clone(), self.manage_agents.clone());
-                popup = popup.submenu_with_icon(
-                    Some(IconName::Bot.into()),
-                    AGENTS_LABEL,
-                    window,
-                    cx,
-                    move |submenu, _, _| delegate_entries(submenu, &entries, manage_agents.clone()),
                 );
             }
         }
@@ -402,71 +376,6 @@ fn more_button(menu: &MessageMenu, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn delegate_entries(
-    popup: PopupMenu,
-    entries: &[DelegateEntry],
-    manage_agents: Option<Action>,
-) -> PopupMenu {
-    let mut popup = popup;
-    for entry in entries {
-        popup = popup.item(delegate_item(entry));
-    }
-    if let Some(manage_agents) = manage_agents {
-        popup = popup.separator().item(
-            PopupMenuItem::element(|_, _| {
-                div()
-                    .text_color(theme::text_muted())
-                    .child("Manage actions...")
-            })
-            .on_click(move |_, window, cx| manage_agents(window, cx)),
-        );
-    }
-    popup
-}
-
-fn delegate_item(entry: &DelegateEntry) -> PopupMenuItem {
-    let (label, agent_name, action) = (
-        entry.label.clone(),
-        entry.agent_name.clone(),
-        entry.action.clone(),
-    );
-    PopupMenuItem::element(move |_, _| {
-        h_flex()
-            .w(px(DELEGATE_ITEM_WIDTH))
-            .gap(px(12.))
-            .items_center()
-            .justify_between()
-            .child(div().flex_1().min_w_0().truncate().child(label.clone()))
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(px(DELEGATE_AGENT_SIZE))
-                    .text_color(theme::text_faint())
-                    .child(agent_name.clone()),
-            )
-    })
-    .icon(IconName::Bot)
-    .on_click(move |_, window, cx| action(window, cx))
-}
-
-fn delegate_button(menu: &MessageMenu, cx: &App) -> AnyElement {
-    let (entries, manage_agents, pin) = (
-        menu.delegate.clone(),
-        menu.manage_agents.clone(),
-        menu.pin.clone(),
-    );
-    Button::new(element_id("message-delegate", &menu.key))
-        .child(icon(IconName::Bot, BAR_ICON, theme::text_soft()))
-        .custom(bar_variant(cx))
-        .rounded(px(7.))
-        .size(px(BAR_BUTTON))
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
-            delegate_entries(popup, &entries, manage_agents.clone())
-        })
-        .on_open_change(move |open, window, cx| pin(*open, window, cx))
-        .into_any_element()
-}
-
 pub fn message_toolbar(menu: MessageMenu, cx: &App) -> AnyElement {
     let hover = menu.hover.clone();
     let mut children: Vec<AnyElement> = menu
@@ -495,9 +404,6 @@ pub fn message_toolbar(menu: MessageMenu, cx: &App) -> AnyElement {
                 })
                 .into_any_element(),
         );
-    }
-    if !menu.delegate.is_empty() {
-        children.push(delegate_button(&menu, cx));
     }
     children.push(more_button(&menu, cx));
     let bar = h_flex()

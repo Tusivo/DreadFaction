@@ -140,39 +140,6 @@ pub enum ReplyState {
     Failed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AgentToastKind {
-    Run {
-        run_id: u64,
-        session_id: String,
-        failed: bool,
-    },
-    Proposal {
-        proposal_id: String,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AgentToast {
-    pub kind: AgentToastKind,
-    pub header: String,
-    pub title: String,
-    pub body: String,
-}
-
-impl AgentToast {
-    pub fn failed(&self) -> bool {
-        matches!(self.kind, AgentToastKind::Run { failed: true, .. })
-    }
-
-    pub fn proposal_id(&self) -> Option<&str> {
-        match &self.kind {
-            AgentToastKind::Proposal { proposal_id } => Some(proposal_id),
-            AgentToastKind::Run { .. } => None,
-        }
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct ToastModel {
     pub id: u64,
@@ -193,7 +160,6 @@ pub struct ToastModel {
     pub queued: bool,
     pub dismissed: bool,
     pub fade: Fade,
-    pub agent: Option<AgentToast>,
     pub status_change: bool,
     pub urgent: bool,
     /// Set for a message in an org that is not open; clicking switches to that org.
@@ -214,11 +180,7 @@ impl ToastModel {
     }
 
     pub fn takes_new_messages(&self) -> bool {
-        self.agent.is_none()
-            && !self.status_change
-            && self.org.is_none()
-            && !self.dismissed
-            && !self.is_leaving()
+        !self.status_change && self.org.is_none() && !self.dismissed && !self.is_leaving()
     }
 }
 
@@ -283,7 +245,6 @@ impl ToastStack {
             queued,
             dismissed: false,
             fade: Fade::new(0., 1., now, FADE_IN, Curve::Linear),
-            agent: None,
             status_change: false,
             urgent: incoming.is_urgent(),
             org: None,
@@ -293,42 +254,6 @@ impl ToastStack {
             bundled: false,
             became_mention: false,
         }
-    }
-
-    pub fn push_agent(
-        &mut self,
-        agent: AgentToast,
-        conversation_id: &str,
-        message_id: &str,
-        now: Instant,
-    ) -> u64 {
-        self.next_id += 1;
-        let queued = self.toasts.len() >= MAX_VISIBLE;
-        self.toasts.push(ToastModel {
-            id: self.next_id,
-            conversation_id: conversation_id.to_owned(),
-            message_id: message_id.to_owned(),
-            kind: ChatKind::Direct,
-            chat_title: String::new(),
-            sender_id: None,
-            sender_name: String::new(),
-            preview: Preview::Text(agent.body.clone()),
-            mentions_me: false,
-            count: 1,
-            timer: ToastTimer::new(now, true),
-            reply: ReplyState::Closed,
-            reply_text: String::new(),
-            hovered: false,
-            time: String::new(),
-            queued,
-            dismissed: false,
-            fade: Fade::new(0., 1., now, FADE_IN, Curve::Linear),
-            agent: Some(agent),
-            status_change: false,
-            urgent: false,
-            org: None,
-        });
-        self.next_id
     }
 
     pub fn push_status_change(
@@ -360,7 +285,6 @@ impl ToastStack {
             queued,
             dismissed: false,
             fade: Fade::new(0., 1., now, FADE_IN, Curve::Linear),
-            agent: None,
             status_change: true,
             urgent: false,
             org: None,
@@ -399,7 +323,6 @@ impl ToastStack {
             queued,
             dismissed: false,
             fade: Fade::new(0., 1., now, FADE_IN, Curve::Linear),
-            agent: None,
             status_change: false,
             urgent: false,
             org: Some(message.org.clone()),
@@ -421,8 +344,7 @@ impl ToastStack {
     }
 
     pub fn remove_conversation(&mut self, conversation_id: &str) -> Vec<u64> {
-        let matches =
-            |toast: &ToastModel| toast.agent.is_none() && toast.conversation_id == conversation_id;
+        let matches = |toast: &ToastModel| toast.conversation_id == conversation_id;
         let ids: Vec<u64> = self
             .toasts
             .iter()
@@ -745,39 +667,5 @@ mod tests {
         stack.push(&incoming("b", false), now);
         assert_eq!(stack.remove_conversation("a"), vec![id]);
         assert_eq!(stack.visible().len(), 1);
-    }
-
-    fn agent_toast() -> AgentToast {
-        AgentToast {
-            kind: AgentToastKind::Run {
-                run_id: 7,
-                session_id: "s".into(),
-                failed: false,
-            },
-            header: "Answer this - Claude - 1:02".into(),
-            title: "Claude finished: Answer this for Mara".into(),
-            body: "Done".into(),
-        }
-    }
-
-    #[test]
-    fn agent_toasts_never_bundle_with_messages() {
-        let mut stack = ToastStack::default();
-        let now = Instant::now();
-        let agent_id = stack.push_agent(agent_toast(), "a", "m", now);
-        let outcome = stack.push(&incoming("a", false), now);
-        assert!(!outcome.bundled);
-        assert_ne!(outcome.id, agent_id);
-        assert_eq!(stack.visible().len(), 2);
-    }
-
-    #[test]
-    fn opening_the_chat_keeps_the_agent_toast() {
-        let mut stack = ToastStack::default();
-        let now = Instant::now();
-        let agent_id = stack.push_agent(agent_toast(), "a", "m", now);
-        let message_id = stack.push(&incoming("a", false), now).id;
-        assert_eq!(stack.remove_conversation("a"), vec![message_id]);
-        assert!(stack.get(agent_id).is_some());
     }
 }

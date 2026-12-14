@@ -1,4 +1,3 @@
-use app_ui_kit::settings_controls::PAGE_PADDING;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -8,11 +7,9 @@ use gpui_kit::*;
 
 use super::devices::DevicesView;
 use super::help::HelpView;
-use super::mcp::McpView;
 use super::nav::{NavLayout, NavSearch, first_match, label, matches, render_nav};
 use super::rows::ROW_INSET;
 use super::{about, appearance, calendar, calls, chats, general, notifications};
-use crate::agents::AgentsSettings;
 use crate::app_state::AppState;
 use crate::notify::NotificationCenter;
 use crate::settings_section::SettingsSection;
@@ -53,22 +50,12 @@ pub fn metrics(window_width: f32, window_height: f32) -> DialogMetrics {
     }
 }
 
-pub fn available(section: SettingsSection, agents_available: bool) -> SettingsSection {
-    if section == SettingsSection::Agents && !agents_available {
-        SettingsSection::General
-    } else {
-        section
-    }
-}
-
 pub struct SettingsDialog {
     app: Entity<AppState>,
     center: Entity<NotificationCenter>,
     section: SettingsSection,
     devices: Option<Entity<DevicesView>>,
     help: Option<Entity<HelpView>>,
-    mcp: Option<Entity<McpView>>,
-    agents: Option<Entity<AgentsSettings>>,
     body_scroll: ScrollHandle,
     focus_handle: FocusHandle,
     search: Entity<InputState>,
@@ -107,8 +94,6 @@ impl SettingsDialog {
             section,
             devices: None,
             help: None,
-            mcp: None,
-            agents: None,
             body_scroll: ScrollHandle::new(),
             focus_handle,
             search,
@@ -118,8 +103,7 @@ impl SettingsDialog {
         dialog
     }
 
-    pub fn show(&mut self, section: SettingsSection, window: &mut Window, cx: &mut Context<Self>) {
-        let section = available(section, crate::agents::runs_handle(cx).is_some());
+    pub fn show(&mut self, section: SettingsSection, _window: &mut Window, cx: &mut Context<Self>) {
         if section != self.section {
             self.body_scroll = ScrollHandle::new();
         }
@@ -145,22 +129,13 @@ impl SettingsDialog {
         } else {
             self.help = None;
         }
-        if section == SettingsSection::Mcp && self.mcp.is_none() {
-            let app = self.app.clone();
-            self.mcp = Some(cx.new(|cx| McpView::new(app, window, cx)));
-        }
-        if section == SettingsSection::Agents && self.agents.is_none() {
-            self.agents = crate::agents::runs_handle(cx)
-                .map(|runs| cx.new(|cx| AgentsSettings::new(runs, cx)));
-        }
         cx.notify();
     }
 
     fn follow_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let query = self.search.read(cx).value().to_string();
         if !matches(self.section, &query) {
-            let agents_available = crate::agents::runs_handle(cx).is_some();
-            if let Some(section) = first_match(&query, agents_available) {
+            if let Some(section) = first_match(&query) {
                 self.show(section, window, cx);
             }
         }
@@ -207,14 +182,6 @@ impl SettingsDialog {
             SettingsSection::Calendar => calendar::render_view(&self.app, cx).into_any_element(),
             SettingsSection::Devices => self
                 .devices
-                .clone()
-                .map_or_else(|| div().into_any_element(), |view| view.into_any_element()),
-            SettingsSection::Agents => self
-                .agents
-                .clone()
-                .map_or_else(|| div().into_any_element(), |view| view.into_any_element()),
-            SettingsSection::Mcp => self
-                .mcp
                 .clone()
                 .map_or_else(|| div().into_any_element(), |view| view.into_any_element()),
             SettingsSection::Help => self
@@ -272,7 +239,6 @@ impl Render for SettingsDialog {
         let query = self.search.read(cx).value().to_string();
         let nav = render_nav(
             self.section,
-            crate::agents::runs_handle(cx).is_some(),
             NavLayout {
                 width: metrics.nav_width,
                 padding_y: metrics.padding,
@@ -285,11 +251,7 @@ impl Render for SettingsDialog {
                 dialog.update(cx, |dialog, cx| dialog.show(section, window, cx))
             },
         );
-        let body_inset = if self.section == SettingsSection::Agents {
-            metrics.padding + ROW_INSET - PAGE_PADDING
-        } else {
-            metrics.padding
-        };
+        let body_inset = metrics.padding;
         let help_preview = self
             .help
             .as_ref()
@@ -388,8 +350,7 @@ impl Render for SettingsDialog {
 
 #[cfg(test)]
 mod tests {
-    use super::{available, metrics};
-    use crate::settings_section::SettingsSection;
+    use super::metrics;
 
     #[test]
     fn small_windows_get_the_compact_inset() {
@@ -405,18 +366,5 @@ mod tests {
             assert_eq!(metrics.nav_width, 280.);
             assert_eq!(metrics.padding, 24.);
         }
-    }
-
-    #[test]
-    fn agents_falls_back_to_general_without_agent_runs() {
-        assert_eq!(
-            available(SettingsSection::Agents, false),
-            SettingsSection::General
-        );
-        assert_eq!(
-            available(SettingsSection::Agents, true),
-            SettingsSection::Agents
-        );
-        assert_eq!(available(SettingsSection::Mcp, false), SettingsSection::Mcp);
     }
 }

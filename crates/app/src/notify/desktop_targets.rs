@@ -10,7 +10,6 @@ pub struct DesktopTarget {
     pub message_id: String,
     pub org: Option<Org>,
     pub is_channel: bool,
-    pub proposal_id: Option<String>,
 }
 
 #[derive(Default)]
@@ -48,7 +47,6 @@ mod tests {
             message_id: "m".to_owned(),
             org: None,
             is_channel: false,
-            proposal_id: None,
         }
     }
 

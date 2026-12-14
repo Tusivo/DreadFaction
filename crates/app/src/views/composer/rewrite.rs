@@ -17,8 +17,6 @@ use app_ui_kit::spinner::spinner;
 pub const REWRITE_BUTTON_TAG: &str = "composer/actions/copilot";
 pub const REWRITE_PANEL_TAG: &str = "composer/copilot";
 const BUTTON_LABEL: &str = "Write with Copilot";
-const REWRITE_SYSTEM: &str = "You rewrite a Teams chat draft. Reply with only the new message text. Keep the meaning. Do not add a preamble. Write in the same language as the draft.";
-const SWITCH_HINT: &str = "Choose another model under Settings > Agents, Write with.";
 const CLOSE_LABEL: &str = "Close";
 const ADJUST_LABEL: &str = "Adjust";
 const CUSTOM_LABEL: &str = "Customised";
@@ -27,7 +25,6 @@ const REPLACE_LABEL: &str = "Replace";
 const DISCLAIMER: &str = "AI-generated content may be incorrect";
 const COPILOT_NAME: &str = "Copilot";
 const BUTTON_ICON: &str = "auto_fix_high";
-const LOCAL_BUTTON_ICON: &str = "smart_toy";
 const PANEL_WIDTH: f32 = 600.;
 const PANEL_PADDING: f32 = 16.;
 const PANEL_RADIUS: f32 = 10.;
@@ -78,7 +75,7 @@ impl Composer {
     fn rewrite_available(&self, cx: &App) -> bool {
         let state = self.app.read(cx);
         self.editing.is_none()
-            && (state.mode.demo || local_writer(cx).is_some() || state.engine.is_some())
+            && (state.mode.demo || state.engine.is_some())
             && self
                 .conversation_id
                 .as_deref()
@@ -100,12 +97,7 @@ impl Composer {
             return None;
         }
         let open = self.rewrite.open;
-        let writer = local_writer(cx);
-        let local = writer.is_some();
-        let tooltip = writer
-            .as_ref()
-            .map(|profile| format!("Rewrite with {}", profile.name))
-            .unwrap_or_else(|| BUTTON_LABEL.to_owned());
+        let tooltip = BUTTON_LABEL.to_owned();
         Some(
             div()
                 .id("composer-copilot")
@@ -121,11 +113,7 @@ impl Composer {
                 .hover(|button| button.bg(theme::popup_hover()))
                 .popup_trigger_tooltip_text(open, tooltip)
                 .child(symbol(
-                    if local {
-                        LOCAL_BUTTON_ICON
-                    } else {
-                        BUTTON_ICON
-                    },
+                    BUTTON_ICON,
                     COMPOSER_ICON_SIZE,
                     if open {
                         theme::accent_text()
@@ -188,31 +176,6 @@ impl Composer {
         });
         cx.notify();
         let user_html = draft.to_html();
-        let plain = draft.plain_text();
-        if !demo && let Some(profile) = local_writer(cx) {
-            let instruction = rewrite_instruction(&action, &plain);
-            let receiver = runtime::spawn(async move {
-                agents::complete_text(&profile, REWRITE_SYSTEM, &instruction).await
-            });
-            cx.spawn(async move |this, cx| {
-                let answer = match receiver.await {
-                    Ok(Ok(text)) => RewriteAnswer::Ready(Draft::from_markdown(&text)),
-                    Ok(Err(error)) => RewriteAnswer::Failed(format!("{failed} {error}")),
-                    Err(error) => RewriteAnswer::Failed(format!("{failed} {error}")),
-                };
-                this.update(cx, |this, cx| {
-                    if this.rewrite.generation == generation
-                        && let Some(result) = this.rewrite.result.as_mut()
-                    {
-                        result.answer = answer;
-                        cx.notify();
-                    }
-                })
-                .ok();
-            })
-            .detach();
-            return;
-        }
         let receiver = (!demo).then_some(engine).flatten().map(|engine| {
             runtime::spawn(async move { engine.rewrite_draft(&chat_id, &user_html, action).await })
         });
@@ -227,10 +190,8 @@ impl Composer {
                     Ok(Ok(html)) => {
                         RewriteAnswer::Ready(Draft::from_spans(&html_to_spans(&html)).trimmed())
                     }
-                    Ok(Err(error)) => {
-                        RewriteAnswer::Failed(format!("{failed} {error} {SWITCH_HINT}"))
-                    }
-                    Err(error) => RewriteAnswer::Failed(format!("{failed} {error} {SWITCH_HINT}")),
+                    Ok(Err(error)) => RewriteAnswer::Failed(format!("{failed} {error}")),
+                    Err(error) => RewriteAnswer::Failed(format!("{failed} {error}")),
                 },
             };
             this.update(cx, |this, cx| {
@@ -553,14 +514,8 @@ impl Composer {
     }
 }
 
-fn local_writer(cx: &App) -> Option<agents::AgentProfile> {
-    crate::agents::local_writer(cx)
-}
-
-fn writer_display_name(cx: &App) -> String {
-    local_writer(cx)
-        .map(|profile| profile.name)
-        .unwrap_or_else(|| COPILOT_NAME.to_owned())
+fn writer_display_name(_cx: &App) -> String {
+    COPILOT_NAME.to_owned()
 }
 
 fn working_message(name: &str) -> String {
@@ -577,23 +532,6 @@ fn empty_draft_message(name: &str) -> String {
 
 fn text_only_message(name: &str) -> String {
     format!("{name} rewrites text only. Move images and tables out of the message first.")
-}
-
-fn rewrite_instruction(action: &ComposeAction, draft: &str) -> String {
-    let ask = match action {
-        ComposeAction::Rewrite => "Rewrite it so it is clearer.",
-        ComposeAction::Proofread => "Proofread it. Fix spelling and grammar.",
-        ComposeAction::Adjust(adjustment) => match adjustment {
-            ComposeAdjustment::Concise => "Make it shorter.",
-            ComposeAdjustment::Longer => "Make it a bit longer.",
-            ComposeAdjustment::Casual => "Make it more casual.",
-            ComposeAdjustment::Professional => "Make it more professional.",
-            ComposeAdjustment::Confident => "Make it more confident.",
-            ComposeAdjustment::Enthusiastic => "Make it more enthusiastic.",
-        },
-        ComposeAction::Custom(prompt) => prompt.as_str(),
-    };
-    format!("{ask}\n\n{draft}")
 }
 
 fn demo_rewrite(text: &str) -> String {

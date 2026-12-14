@@ -7,7 +7,6 @@ use super::shortcuts::keys_for_label;
 use super::sidebar::{SidebarTab, SidebarView};
 use super::widgets::{RAIL_BADGE, badge_pill, filled_icon, icon};
 use crate::activity::ActivityCenter;
-use crate::agents::{AgentRuns, runs_handle};
 use crate::app_state::{AppEvent, AppState};
 use crate::i18n::tr;
 use crate::sidebar_model::{any_unread_channel, unread_chat_count};
@@ -49,7 +48,6 @@ fn rail_items(
     calendar: bool,
     show_channels: bool,
     calls: bool,
-    agents_running: Option<usize>,
 ) -> Vec<RailItem> {
     let mut items = vec![
         RailItem {
@@ -101,15 +99,6 @@ fn rail_items(
     if !calls {
         items.retain(|item| item.tab != SidebarTab::Calls);
     }
-    if let Some(running) = agents_running {
-        items.push(RailItem {
-            tab: SidebarTab::Agents,
-            label: tr("rail.agents"),
-            shortcut_label: "Open Agents",
-            icon: IconName::Bot,
-            badge: count_badge_for(running),
-        });
-    }
     items
 }
 
@@ -124,7 +113,6 @@ pub struct RailView {
     state: Entity<AppState>,
     activity: Entity<ActivityCenter>,
     sidebar: Entity<SidebarView>,
-    runs: Option<Entity<AgentRuns>>,
     _observations: Vec<Subscription>,
 }
 
@@ -180,7 +168,7 @@ impl RailView {
         sidebar: Entity<SidebarView>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut observations = vec![
+        let observations = vec![
             cx.subscribe(&state, |_, _, event: &AppEvent, cx| {
                 if rail_event(event) {
                     cx.notify();
@@ -189,15 +177,10 @@ impl RailView {
             cx.observe(&activity, |_, _, cx| cx.notify()),
             cx.observe(&sidebar, |_, _, cx| cx.notify()),
         ];
-        let runs = runs_handle(cx);
-        if let Some(runs) = &runs {
-            observations.push(cx.observe(runs, |_, _, cx| cx.notify()));
-        }
         RailView {
             state,
             activity,
             sidebar,
-            runs,
             _observations: observations,
         }
     }
@@ -210,11 +193,6 @@ impl RailView {
                 sidebar.update(cx, |sidebar, cx| sidebar.open_tab(tab, cx));
             })
             .into_any_element()
-    }
-
-    fn agents_running(&self, cx: &App) -> Option<usize> {
-        let runs = self.runs.as_ref()?;
-        crate::agents::agents_enabled(cx).then(|| runs.read(cx).running_count())
     }
 }
 
@@ -253,9 +231,8 @@ fn badge(badge: RailBadge) -> Option<Div> {
 impl Render for RailView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let active = self.sidebar.read(cx).tab();
-        let activity_unread = self.activity.read(cx).feed().bell_count()
-            + crate::agent_api::unseen_proposal_count(cx);
-        let (unread_chats, channel_dot, calendar, show_channels, calls, show_agents) = {
+        let activity_unread = self.activity.read(cx).feed().bell_count();
+        let (unread_chats, channel_dot, calendar, show_channels, calls) = {
             let state = self.state.read(cx);
             let caps = state.mode.capabilities();
             (
@@ -264,13 +241,7 @@ impl Render for RailView {
                 state.calendar_available(),
                 caps.teams_and_channels,
                 caps.calls(),
-                caps.mcp_agents,
             )
-        };
-        let agents = if show_agents {
-            self.agents_running(cx)
-        } else {
-            None
         };
         let items = rail_items(
             activity_unread,
@@ -279,7 +250,6 @@ impl Render for RailView {
             calendar,
             show_channels,
             calls,
-            agents,
         );
         v_flex()
             .debug_selector(|| "shell/islands/rail".into())
@@ -298,14 +268,13 @@ mod tests {
     use app_base::ui_locale::apply_locale;
 
     use super::{RailBadge, count_badge_for, rail_items, tooltip_text};
-    use crate::i18n::tr;
     use crate::views::sidebar::SidebarTab;
 
     #[test]
     fn items_follow_the_spec_order() {
         let _guard = crate::i18n::locale_test_lock();
         apply_locale("en");
-        let tabs: Vec<SidebarTab> = rail_items(0, 0, false, true, true, true, None)
+        let tabs: Vec<SidebarTab> = rail_items(0, 0, false, true, true, true)
             .iter()
             .map(|item| item.tab)
             .collect();
@@ -324,7 +293,7 @@ mod tests {
     #[test]
     fn personal_context_shows_only_activity_and_chats() {
         apply_locale("en");
-        let tabs: Vec<SidebarTab> = rail_items(0, 0, false, false, false, false, None)
+        let tabs: Vec<SidebarTab> = rail_items(0, 0, false, false, false, false)
             .iter()
             .map(|item| item.tab)
             .collect();
@@ -335,7 +304,7 @@ mod tests {
     fn calendar_is_left_out_when_unavailable() {
         let _guard = crate::i18n::locale_test_lock();
         apply_locale("en");
-        let tabs: Vec<SidebarTab> = rail_items(0, 0, false, false, true, true, None)
+        let tabs: Vec<SidebarTab> = rail_items(0, 0, false, false, true, true)
             .iter()
             .map(|item| item.tab)
             .collect();
@@ -344,32 +313,16 @@ mod tests {
     }
 
     #[test]
-    fn agents_comes_last_and_only_when_actions_exist() {
-        let _guard = crate::i18n::locale_test_lock();
-        apply_locale("en");
-        assert_eq!(rail_items(0, 0, false, true, true, true, None).len(), 5);
-        let with_agents = rail_items(0, 0, false, true, true, true, Some(2));
-        assert_eq!(with_agents.len(), 6);
-        assert_eq!(with_agents[5].tab, SidebarTab::Agents);
-        assert_eq!(with_agents[5].label, tr("rail.agents"));
-        assert_eq!(with_agents[5].badge, RailBadge::Count(2));
-        assert_eq!(
-            rail_items(0, 0, false, true, true, true, Some(0))[5].badge,
-            RailBadge::None
-        );
-    }
-
-    #[test]
     fn badges_follow_the_unread_inputs() {
         let _guard = crate::i18n::locale_test_lock();
         apply_locale("en");
-        let items = rail_items(3, 5, true, true, true, true, None);
+        let items = rail_items(3, 5, true, true, true, true);
         assert_eq!(items[0].badge, RailBadge::Count(3));
         assert_eq!(items[1].badge, RailBadge::Count(5));
         assert_eq!(items[2].badge, RailBadge::Dot);
         assert_eq!(items[3].badge, RailBadge::None);
         assert_eq!(items[4].badge, RailBadge::None);
-        let quiet = rail_items(0, 0, false, true, true, true, None);
+        let quiet = rail_items(0, 0, false, true, true, true);
         assert!(quiet.iter().all(|item| item.badge == RailBadge::None));
         assert_eq!(count_badge_for(usize::MAX), RailBadge::Count(u32::MAX));
     }
@@ -379,7 +332,7 @@ mod tests {
     fn every_item_shows_its_shortcut_in_the_tooltip() {
         let _guard = crate::i18n::locale_test_lock();
         apply_locale("en");
-        let items = rail_items(0, 0, false, true, true, true, None);
+        let items = rail_items(0, 0, false, true, true, true);
         assert_eq!(tooltip_text(&items[0]), "Activity (Ctrl+1)");
         assert!(items.iter().all(|item| tooltip_text(item).ends_with(')')));
     }

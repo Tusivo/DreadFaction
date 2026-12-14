@@ -71,7 +71,6 @@ mod last_views;
 pub mod lightbox;
 pub mod link_preview;
 pub mod manage_team_page;
-pub mod meeting_proposal_card;
 pub mod message_actions;
 pub mod message_appear;
 pub mod message_context_menu;
@@ -85,7 +84,6 @@ mod popup_tooltip_tests;
 pub mod post_card;
 pub mod prejoin_view;
 pub mod profile_card;
-pub mod proposal_card;
 pub mod quick_view_pane;
 pub mod rail;
 pub mod reaction_picker;
@@ -114,6 +112,4 @@ pub mod translation_line;
 pub mod video_viewer;
 pub mod window_zoom;
 
-pub use app_ui_kit::{
-    card_chart, channel_tabs, draft_style, reaction_proposal_pill, scroll_edge, widgets,
-};
+pub use app_ui_kit::{card_chart, channel_tabs, draft_style, scroll_edge, widgets};

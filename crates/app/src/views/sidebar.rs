@@ -25,7 +25,6 @@ use super::last_views::LastViews;
 use super::scroll_edge::{scroll_offset, with_top_edge};
 use super::section_dialog::{SectionNameTarget, open_section_name_dialog};
 use super::widgets::{count_badge, icon, menu_icon, page_header, symbol, unread_marker};
-use crate::agents::AgentsPanel;
 use crate::app_state::{AppEvent, AppState, QuickView, Selection};
 use crate::channel_menu::{
     ChannelMenuItem, MenuEntry, TeamMenuItem, TeamMenuState, channel_menu_entries,
@@ -56,7 +55,6 @@ pub const SIDEBAR_SCROLL_DIVIDER: &str = "shell/islands/sidebar/divider-scroll";
 const COLLAPSED_TEAMS_META_KEY: &str = "sidebar_collapsed_teams";
 const ROW_MORE_TOP: f32 = 6.;
 const ROW_MORE_RIGHT: f32 = 6.;
-const PROPOSAL_DOT_SIZE: f32 = 8.;
 const SECTION_HEIGHT: f32 = 30.;
 const SECTION_GAP: f32 = 4.;
 const QUICK_VIEWS_SECTION_ID: &str = "quick-views";
@@ -90,13 +88,6 @@ const NEW_CHAT_BUTTON_SIZE: f32 = 32.;
 const NOTIFICATION_ICON_SIZE: f32 = 13.;
 const MENTION_ICON_SIZE: f32 = 15.;
 const IMPORTANCE_MARKER_SIZE: f32 = 16.;
-
-fn proposal_label(agent: &str) -> String {
-    tr_args(
-        "sidebar.proposal_from",
-        &HashMap::from([("agent".to_owned(), agent.to_owned())]),
-    )
-}
 
 /// Row sizes of the left pane. They follow the same Comfy/Compact "Message density"
 /// setting as the message feed, so both sides of the window breathe alike.
@@ -150,7 +141,6 @@ pub enum SidebarTab {
     Channels,
     Calendar,
     Calls,
-    Agents,
 }
 
 impl SidebarTab {
@@ -161,7 +151,6 @@ impl SidebarTab {
             SidebarTab::Channels => tr("rail.teams"),
             SidebarTab::Calendar => tr("rail.calendar"),
             SidebarTab::Calls => tr("rail.calls"),
-            SidebarTab::Agents => tr("rail.agents"),
         }
     }
 
@@ -173,7 +162,6 @@ impl SidebarTab {
             SidebarTab::Channels => "channels",
             SidebarTab::Calendar => "calendar",
             SidebarTab::Calls => "calls",
-            SidebarTab::Agents => "agents",
         }
     }
 
@@ -184,7 +172,6 @@ impl SidebarTab {
             SidebarTab::Channels,
             SidebarTab::Calendar,
             SidebarTab::Calls,
-            SidebarTab::Agents,
         ]
         .into_iter()
         .find(|tab| tab.key() == key)
@@ -419,7 +406,6 @@ pub struct SidebarView {
     state: Entity<AppState>,
     tab: SidebarTab,
     activity_panel: Entity<ActivityPanel>,
-    agents_panel: Option<Entity<AgentsPanel>>,
     collapsed_teams: HashSet<String>,
     revealed_channel_teams: HashSet<String>,
     hidden_teams_open: bool,
@@ -440,8 +426,6 @@ pub struct SidebarView {
     rows: RowSizes,
     _activity_observation: Subscription,
     _subscription: Subscription,
-    _agent_observation: Option<Subscription>,
-    _runs_observation: Option<Subscription>,
 }
 
 fn preview_text(preview: &Preview) -> Option<(String, bool)> {
@@ -489,7 +473,6 @@ impl SidebarView {
     pub fn new(
         state: Entity<AppState>,
         activity_panel: Entity<ActivityPanel>,
-        agents_panel: Option<Entity<AgentsPanel>>,
         cx: &mut Context<Self>,
     ) -> Self {
         let subscription = cx.subscribe(&state, |this, state, event: &AppEvent, cx| {
@@ -518,15 +501,6 @@ impl SidebarView {
                 cx.notify();
             }
         });
-        let agent_observation =
-            crate::agent_api::handle(cx).map(|api| cx.observe(&api, |_, _, cx| cx.notify()));
-        let runs_observation = crate::agents::runs_handle(cx).map(|runs| {
-            cx.observe(&runs, |view, _, cx| {
-                if view.tab == SidebarTab::Agents && !crate::agents::agents_enabled(cx) {
-                    view.open_tab(SidebarTab::Chats, cx);
-                }
-            })
-        });
         let tab = if state.read(cx).start_on_channels
             && state.read(cx).mode.capabilities().teams_and_channels
         {
@@ -548,7 +522,6 @@ impl SidebarView {
             state,
             tab,
             activity_panel,
-            agents_panel,
             collapsed_teams,
             revealed_channel_teams: HashSet::new(),
             hidden_teams_open: false,
@@ -569,8 +542,6 @@ impl SidebarView {
             rows: RowSizes::new(false, true),
             _activity_observation: activity_observation,
             _subscription: subscription,
-            _agent_observation: agent_observation,
-            _runs_observation: runs_observation,
         }
     }
 
@@ -604,14 +575,9 @@ impl SidebarView {
             .update(cx, |state, cx| state.open_quick_view(view, cx));
     }
 
-    pub fn show_agents(&mut self, cx: &mut Context<Self>) {
-        self.open_tab(SidebarTab::Agents, cx);
-    }
-
     pub fn tab_available(&self, tab: SidebarTab, cx: &App) -> bool {
         let state = self.state.read(cx);
         match tab {
-            SidebarTab::Agents => crate::agents::agents_enabled(cx),
             SidebarTab::Calendar => state.calendar_available(),
             SidebarTab::Channels => state.mode.capabilities().teams_and_channels,
             SidebarTab::Calls => state.mode.capabilities().calls(),
@@ -693,10 +659,7 @@ impl SidebarView {
                 .adjacent_chat_id(step)
                 .map(Selection::Chat),
             SidebarTab::Channels => self.adjacent_channel_id(step, cx).map(Selection::Channel),
-            SidebarTab::Activity
-            | SidebarTab::Calendar
-            | SidebarTab::Calls
-            | SidebarTab::Agents => None,
+            SidebarTab::Activity | SidebarTab::Calendar | SidebarTab::Calls => None,
         };
         if let Some(selection) = selection {
             self.state
@@ -1132,7 +1095,6 @@ impl SidebarView {
         item: &ChatItem,
         selected: bool,
         local_preview: Option<&LocalPreview>,
-        proposal_agent: Option<&'static str>,
         directory: &Directory,
         menu: &MenuContext,
     ) -> AnyElement {
@@ -1177,17 +1139,7 @@ impl SidebarView {
             })
             .group_hover(row_group.clone(), |time| time.invisible())
             .child(item.time_label.clone());
-        let marker = match proposal_agent {
-            Some(_) => Some(
-                div()
-                    .size(px(PROPOSAL_DOT_SIZE))
-                    .flex_none()
-                    .rounded_full()
-                    .bg(theme::accent())
-                    .into_any_element(),
-            ),
-            None => unread_marker(item.unread, item.muted).map(IntoElement::into_any_element),
-        };
+        let marker = unread_marker(item.unread, item.muted).map(IntoElement::into_any_element);
         let title = h_flex()
             .flex_1()
             .min_w_0()
@@ -1220,18 +1172,9 @@ impl SidebarView {
             } else {
                 theme::text_muted()
             };
-            let preview = match (proposal_agent, local_preview) {
-                (Some(agent), _) => Some(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .text_size(px(self.rows.preview_text))
-                        .text_color(theme::accent_text())
-                        .child(div().truncate().child(proposal_label(agent))),
-                ),
-                (None, Some(local)) => Some(local_preview_row(local, preview_color)),
-                (None, None) => preview_text(&item.preview).map(|(text, italic)| {
+            let preview = match local_preview {
+                Some(local) => Some(local_preview_row(local, preview_color)),
+                None => preview_text(&item.preview).map(|(text, italic)| {
                     h_flex()
                         .flex_1()
                         .min_w_0()
@@ -1347,7 +1290,6 @@ impl SidebarView {
     }
 
     fn chats_body(&self, window_height: f32, cx: &mut Context<Self>) -> AnyElement {
-        let proposal_agents = crate::agent_api::pending_agents(cx);
         let (sections, section_menus, menu, local_previews) = {
             let state = self.state.read(cx);
             let now = Utc::now();
@@ -1439,7 +1381,6 @@ impl SidebarView {
                         item,
                         is_selected,
                         local_preview,
-                        proposal_agents.get(&item.id).copied(),
                         directory,
                         &menu,
                     ));
@@ -2399,10 +2340,6 @@ impl Render for SidebarView {
             SidebarTab::Activity => self.activity_panel.clone().into_any_element(),
             SidebarTab::Chats => self.chats_body(window_height, cx),
             SidebarTab::Channels => self.channels_body(window_height, cx),
-            SidebarTab::Agents => match &self.agents_panel {
-                Some(panel) => panel.clone().into_any_element(),
-                None => div().into_any_element(),
-            },
             SidebarTab::Calls | SidebarTab::Calendar => div().into_any_element(),
         };
         let header = match self.tab {
@@ -2428,7 +2365,6 @@ impl Render for SidebarView {
                     )
                     .child(self.channel_filter_bar(cx)),
             ),
-            SidebarTab::Agents => Some(page_header(&self.tab.title())),
             SidebarTab::Activity | SidebarTab::Calls | SidebarTab::Calendar => None,
         };
         v_flex()

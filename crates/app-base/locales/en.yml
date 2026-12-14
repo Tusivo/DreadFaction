@@ -47,8 +47,6 @@ settings:
     calls: Calls
     calendar: Calendar
     devices: Devices
-    agents: Agents
-    mcp: MCP
     help: Help
     about: About
   devices:
@@ -229,13 +227,11 @@ rail:
   teams: Teams
   calendar: Calendar
   calls: Calls
-  agents: Agents
   shortcut_activity: Open Activity
   shortcut_chats: Show Chats
   shortcut_channels: Show Channels
   shortcut_calendar: Open Calendar
   shortcut_calls: Show Calls
-  shortcut_agents: Open Agents
 app_menu:
   about: "About %{app}"
   settings: Settings…
@@ -601,54 +597,6 @@ calendar:
     m10: October
     m11: November
     m12: December
-agents:
-  start:
-    new_session: New session
-    recent_sessions: Recent sessions
-    other_sessions: Other sessions
-    recent: Recent
-    browse: Browse...
-    session: Session
-    working_dir: Working dir
-    message_to_session: Message to the session
-    extra_instructions: Extra instructions (optional)
-    show_prompt: Show prompt
-    send: Send
-    allow_and_start: Allow and start
-    start: Start
-    message_placeholder: Type the message to send
-    chat_invisible: "Agents can't see this chat yet."
-    extra_placeholder: "e.g. only the backend, open a PR when done"
-    action_default: action default
-    from_session: from session
-    other_distro: That folder is in a different WSL distro than the agent
-  panel:
-    empty: No agent runs yet. Hover a message and click the robot button.
-    running: Running
-    show: Show
-  settings:
-    note: "Agents get the message, its sender and up to 20 earlier messages. Nothing is sent to Teams without you."
-    on_this_computer: ON THIS COMPUTER
-    scan_again: Scan again
-    no_cli_found: "No Claude, Copilot, Codex, Cursor or Antigravity CLI is waiting to be added."
-    agents_header: AGENTS
-    actions_header: ACTIONS - IN THIS ORDER IN THE MENU
-    write_with: Write with
-    rewrite_hint: Rewrite in the composer and the chat assistant island. Microsoft Copilot needs the licence.
-    answer_with: "Answer with %{name}"
-    new_action: New action
-    custom_agent: Custom agent
-    unknown_agent: Unknown agent
-  run:
-    open_session: Open session
-    log: Log
-    failed: Failed
-    stopped: Stopped
-    no_output: No output
-    no_steps: No steps yet
-  toast:
-    open_chat: Open chat
-    review: Review
 auth:
   sign_in: Sign in
   splash:
@@ -708,7 +656,6 @@ sidebar:
   pinned: Pinned
   quick_views: Quick views
   teams: Teams
-  proposal_from: "Proposal from %{agent}"
   show_message_previews: Show message previews
   mark_all_read: Mark all as read
   collapse_all: Collapse all sections
@@ -875,20 +822,6 @@ conversation:
   deleted_tombstone: This message has been deleted.
   undo_delete: Undo
   older_failed: Could not load older messages
-proposal:
-  send_and_allow: Send and allow for
-  free_writing: "%{agent} writes here without review until %{time}"
-  just_now: just now
-  minutes_ago: "%{count} min ago"
-  hours_ago: "%{count} h ago"
-  days_ago: "%{count} d ago"
-  proposes_post: "%{agent} proposes a post"
-  proposes_reply: "%{agent} proposes a reply"
-  outdated: "%{agent}'s reply is outdated - you answered at %{time}"
-  could_not_send: "Could not send - %{reason}"
-  mentions: "Mentions: %{names}"
-  edit: Edit
-  discard: Discard
 composer:
   placeholder: Type a message
   message_to: "Message %{name}"

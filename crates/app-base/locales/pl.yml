@@ -47,8 +47,6 @@ settings:
     calls: Połączenia
     calendar: Kalendarz
     devices: Urządzenia
-    agents: Agenci
-    mcp: MCP
     help: Pomoc
     about: Informacje
   devices:
@@ -229,13 +227,11 @@ rail:
   teams: Zespoły
   calendar: Kalendarz
   calls: Połączenia
-  agents: Agenci
   shortcut_activity: Otwórz Aktywność
   shortcut_chats: Pokaż czaty
   shortcut_channels: Pokaż kanały
   shortcut_calendar: Otwórz Kalendarz
   shortcut_calls: Pokaż połączenia
-  shortcut_agents: Otwórz agentów
 app_menu:
   about: "%{app} - informacje"
   settings: Ustawienia…
@@ -601,43 +597,6 @@ calendar:
     m10: Październik
     m11: Listopad
     m12: Grudzień
-agents:
-  start:
-    new_session: Nowa sesja
-    recent_sessions: Ostatnie sesje
-    other_sessions: Inne sesje
-    recent: Ostatnie
-    browse: Przeglądaj...
-    session: Sesja
-    working_dir: Katalog roboczy
-    message_to_session: Wiadomość do sesji
-    extra_instructions: Dodatkowe instrukcje (opcjonalnie)
-    show_prompt: Pokaż prompt
-    send: Wyślij
-    allow_and_start: Zezwól i uruchom
-    start: Uruchom
-    message_placeholder: Wpisz wiadomość do wysłania
-    chat_invisible: "Agenci nie widzą jeszcze tego czatu."
-  settings:
-    note: "Agenci dostają wiadomość, jej nadawcę i do 20 wcześniejszych wiadomości. Bez Twojej zgody nic nie trafia do Teams."
-    on_this_computer: NA TYM KOMPUTERZE
-    scan_again: Wyszukaj ponownie
-    no_cli_found: "Żadne CLI Claude, Copilot, Codex, Cursor ani Antigravity nie czeka na dodanie."
-    agents_header: AGENCI
-    actions_header: AKCJE - W TEJ KOLEJNOŚCI W MENU
-    write_with: Pisz za pomocą
-    rewrite_hint: Przepisuje w polu tworzenia wiadomości i na wyspie asystenta czatu. Microsoft Copilot wymaga licencji.
-    answer_with: "Odpowiedz za pomocą: %{name}"
-    new_action: Nowa akcja
-    custom_agent: Własny agent
-    unknown_agent: Nieznany agent
-  run:
-    open_session: Otwórz sesję
-    log: Dziennik
-    failed: Niepowodzenie
-    stopped: Zatrzymano
-    no_output: Brak danych wyjściowych
-    no_steps: Brak kroków
 auth:
   sign_in: Zaloguj się
   splash:
@@ -696,7 +655,6 @@ sidebar:
   pinned: Przypięte
   quick_views: Szybkie widoki
   teams: Zespoły
-  proposal_from: "Propozycja od: %{agent}"
   show_message_previews: Pokazuj podglądy wiadomości
   mark_all_read: Oznacz wszystkie jako przeczytane
   collapse_all: Zwiń wszystkie sekcje
@@ -846,20 +804,6 @@ conversation:
     position: "%{position} z %{total}"
   deleted_tombstone: Ta wiadomość została usunięta.
   undo_delete: Cofnij
-proposal:
-  send_and_allow: Wyślij i zezwól na
-  free_writing: "%{agent} pisze tu bez sprawdzania do %{time}"
-  just_now: przed chwilą
-  minutes_ago: "%{count} min temu"
-  hours_ago: "%{count} godz. temu"
-  days_ago: "%{count} d temu"
-  proposes_post: "%{agent} proponuje wpis"
-  proposes_reply: "%{agent} proponuje odpowiedź"
-  outdated: "Odpowiedź od %{agent} jest nieaktualna - odpowiedź wysłano o %{time}"
-  could_not_send: "Nie udało się wysłać - %{reason}"
-  mentions: "Wzmianki: %{names}"
-  edit: Edytuj
-  discard: Odrzuć
 composer:
   placeholder: Wpisz wiadomość
   message_to: "Wiadomość do: %{name}"

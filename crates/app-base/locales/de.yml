@@ -47,8 +47,6 @@ settings:
     calls: Anrufe
     calendar: Kalender
     devices: Geräte
-    agents: Agents
-    mcp: MCP
     help: Hilfe
     about: Info
   devices:
@@ -229,13 +227,11 @@ rail:
   teams: Teams
   calendar: Kalender
   calls: Anrufe
-  agents: Agents
   shortcut_activity: Aktivität öffnen
   shortcut_chats: Chats anzeigen
   shortcut_channels: Kanäle anzeigen
   shortcut_calendar: Kalender öffnen
   shortcut_calls: Anrufe anzeigen
-  shortcut_agents: Agents öffnen
 app_menu:
   about: "Über %{app}"
   settings: Einstellungen…
@@ -601,54 +597,6 @@ calendar:
     m10: Oktober
     m11: November
     m12: Dezember
-agents:
-  start:
-    new_session: Neue Sitzung
-    recent_sessions: Letzte Sitzungen
-    other_sessions: Weitere Sitzungen
-    recent: Zuletzt
-    browse: Durchsuchen...
-    session: Sitzung
-    working_dir: Arbeitsverzeichnis
-    message_to_session: Nachricht an die Sitzung
-    extra_instructions: Zusätzliche Anweisungen (optional)
-    show_prompt: Prompt anzeigen
-    send: Senden
-    allow_and_start: Erlauben und starten
-    start: Starten
-    message_placeholder: Nachricht zum Senden eingeben
-    chat_invisible: Agents sehen diesen Chat noch nicht.
-    extra_placeholder: "z. B. nur das Backend, nach Abschluss einen PR öffnen"
-    action_default: Standard der Aktion
-    from_session: aus der Sitzung
-    other_distro: Dieser Ordner liegt in einer anderen WSL-Distribution als der Agent
-  panel:
-    empty: Noch keine Agent-Läufe. Zeigen Sie auf eine Nachricht und klicken Sie auf die Roboter-Schaltfläche.
-    running: Läuft
-    show: Anzeigen
-  settings:
-    note: "Agents erhalten die Nachricht, den Absender und bis zu 20 frühere Nachrichten. Ohne Sie wird nichts an Teams gesendet."
-    on_this_computer: AUF DIESEM COMPUTER
-    scan_again: Erneut suchen
-    no_cli_found: "Keine Claude-, Copilot-, Codex-, Cursor- oder Antigravity-CLI wartet auf Hinzufügen."
-    agents_header: AGENTS
-    actions_header: AKTIONEN – IN DIESER REIHENFOLGE IM MENÜ
-    write_with: Schreiben mit
-    rewrite_hint: Umschreiben im Editor und im Chat-Assistenten-Insel. Microsoft Copilot benötigt die Lizenz.
-    answer_with: "Antworten mit %{name}"
-    new_action: Neue Aktion
-    custom_agent: Eigener Agent
-    unknown_agent: Unbekannter Agent
-  run:
-    open_session: Sitzung öffnen
-    log: Protokoll
-    failed: Fehlgeschlagen
-    stopped: Gestoppt
-    no_output: Keine Ausgabe
-    no_steps: Noch keine Schritte
-  toast:
-    open_chat: Chat öffnen
-    review: Prüfen
 auth:
   sign_in: Anmelden
   splash:
@@ -708,7 +656,6 @@ sidebar:
   pinned: Angepinnt
   quick_views: Schnellansichten
   teams: Teams
-  proposal_from: "Vorschlag von %{agent}"
   show_message_previews: Nachrichtenvorschauen anzeigen
   mark_all_read: Alle als gelesen markieren
   collapse_all: Alle Abschnitte einklappen
@@ -875,20 +822,6 @@ conversation:
   deleted_tombstone: Diese Nachricht wurde gelöscht.
   undo_delete: Rückgängig
   older_failed: Ältere Nachrichten konnten nicht geladen werden
-proposal:
-  send_and_allow: Senden und erlauben für
-  free_writing: "%{agent} schreibt hier bis %{time} ohne Prüfung"
-  just_now: gerade eben
-  minutes_ago: "vor %{count} Min."
-  hours_ago: "vor %{count} Std."
-  days_ago: "vor %{count} Tg."
-  proposes_post: "%{agent} schlägt einen Beitrag vor"
-  proposes_reply: "%{agent} schlägt eine Antwort vor"
-  outdated: "Die Antwort von %{agent} ist veraltet - Sie haben um %{time} geantwortet"
-  could_not_send: "Senden fehlgeschlagen - %{reason}"
-  mentions: "Erwähnungen: %{names}"
-  edit: Bearbeiten
-  discard: Verwerfen
 composer:
   placeholder: Nachricht eingeben
   message_to: "Nachricht an %{name}"

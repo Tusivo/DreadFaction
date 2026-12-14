@@ -16,7 +16,6 @@ use super::calendar_event_dialog::open_calendar_event;
 use super::calendar_month::month_grid;
 use super::calendar_picker;
 use super::join_dialog::open_join_with_id;
-use super::meeting_proposal_card::meeting_proposal_cards;
 use super::new_meeting_dialog::{open_new_meeting, open_new_meeting_at};
 use super::rsvp_menu::rsvp_menu;
 use super::scroll_edge::scroll_offset;
@@ -106,7 +105,6 @@ pub struct CalendarView {
     /// Focus for the hour grid, so Escape can drop the picked block.
     grid_focus: FocusHandle,
     _observation: Subscription,
-    _agent_observation: Option<Subscription>,
 }
 
 fn calendar_event(event: &AppEvent) -> bool {
@@ -129,8 +127,6 @@ impl CalendarView {
                 cx.notify();
             }
         });
-        let agent_observation =
-            crate::agent_api::handle(cx).map(|api| cx.observe(&api, |_, _, cx| cx.notify()));
         CalendarView {
             state,
             scroll: ScrollHandle::new(),
@@ -146,7 +142,6 @@ impl CalendarView {
             slot_drag: None,
             grid_focus: cx.focus_handle(),
             _observation: observation,
-            _agent_observation: agent_observation,
         }
     }
 
@@ -1350,7 +1345,6 @@ impl Render for CalendarView {
                     .h_full()
                     .child(self.header(start, span, &dates, &layout, compact, labels))
                     .children(load_notices(&self.state, &failures, loading))
-                    .children(meeting_proposal_cards(cx))
                     .map(|calendar| {
                         if span == CalendarSpan::Month {
                             calendar.child(month_grid(

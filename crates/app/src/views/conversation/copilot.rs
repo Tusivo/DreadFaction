@@ -7,20 +7,17 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::ConversationView;
-use crate::agents::message_context;
 use crate::app_state::Selection;
 use crate::render::{layout_card_blocks, render_blocks};
 use crate::runtime;
 use crate::theme;
 use crate::views::scroll_edge::with_top_edge;
-use crate::views::widgets::symbol;
 
 pub const COPILOT_PANE_TAG: &str = "shell/islands/copilot";
 const COPILOT_SCROLL_DIVIDER: &str = "shell/islands/copilot/divider-scroll";
 const COPILOT_NAME: &str = "Copilot";
 const GREETING: &str = "Hi, how can I help?";
 const LOGO_ASSET: &str = "symbols/copilot_color.svg";
-const LOCAL_ICON: &str = "smart_toy";
 const LOGO_BUTTON: f32 = 18.;
 const LOGO_TITLE: f32 = 20.;
 const INPUT_MIN_HEIGHT: f32 = 72.;
@@ -37,7 +34,6 @@ const PANE_PADDING: f32 = 16.;
 const HEADER_HEIGHT: f32 = 48.;
 const BUTTON_SIZE: f32 = 32.;
 const BUBBLE_RADIUS: f32 = 8.;
-const ASK_SYSTEM: &str = "You answer questions about a Teams chat. Use only the messages provided. Do not invent messages. Reply in plain text. Answer in the same language as the chat messages.";
 
 #[derive(Default)]
 pub(super) struct CopilotPane {
@@ -80,11 +76,10 @@ impl ConversationView {
     pub(super) fn copilot_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.copilot_chat_id()?;
         let open = self.copilot.open;
-        let local = crate::agents::local_writer(cx).is_some();
         let label = self.copilot_label(cx);
         Some(
             Button::new("copilot-toggle")
-                .child(identity_mark(local, LOGO_BUTTON, theme::text_muted()))
+                .child(identity_mark(LOGO_BUTTON))
                 .ghost()
                 .size(px(BUTTON_SIZE))
                 .rounded(px(8.))
@@ -155,34 +150,6 @@ impl ConversationView {
         self.copilot.scroll.scroll_to_bottom();
         cx.notify();
         let failed = failed_answer(&writer_display_name(cx));
-        if let Some(profile) = crate::agents::local_writer(cx) {
-            let state = self.app.read(cx);
-            let chat = message_context::chat_title(state, &chat_id);
-            let thread = message_context::recent_thread(state, &chat_id);
-            let user = message_context::ask_prompt(&chat, &thread, &prompt);
-            let receiver =
-                runtime::spawn(
-                    async move { agents::complete_text(&profile, ASK_SYSTEM, &user).await },
-                );
-            cx.spawn(async move |this, cx| {
-                let answer = match receiver.await {
-                    Ok(Ok(text)) => Ok(text),
-                    Ok(Err(error)) => Err(error),
-                    Err(error) => Err(error.to_string()),
-                };
-                this.update(cx, |this, cx| {
-                    this.settle_copilot(
-                        generation,
-                        index,
-                        answer.map_err(|error| format!("{failed} {error}")),
-                        cx,
-                    )
-                })
-                .ok();
-            })
-            .detach();
-            return;
-        }
         let Some(engine) = self.app.read(cx).engine.clone() else {
             self.settle_copilot(
                 generation,
@@ -240,7 +207,6 @@ impl ConversationView {
             return None;
         }
         self.copilot_chat_id()?;
-        let local = crate::agents::local_writer(cx).is_some();
         let name = writer_display_name(cx);
         let busy = self
             .copilot
@@ -359,7 +325,7 @@ impl ConversationView {
                                     h_flex()
                                         .gap(px(8.))
                                         .items_center()
-                                        .child(identity_mark(local, LOGO_TITLE, theme::text()))
+                                        .child(identity_mark(LOGO_TITLE))
                                         .child(
                                             div()
                                                 .text_size(px(15.))
@@ -388,10 +354,8 @@ impl ConversationView {
     }
 }
 
-fn writer_display_name(cx: &App) -> String {
-    crate::agents::local_writer(cx)
-        .map(|profile| profile.name)
-        .unwrap_or_else(|| COPILOT_NAME.to_owned())
+fn writer_display_name(_cx: &App) -> String {
+    COPILOT_NAME.to_owned()
 }
 
 fn working_message(name: &str) -> String {
@@ -406,15 +370,11 @@ fn unavailable_message(name: &str) -> String {
     format!("{name} needs a signed-in account.")
 }
 
-fn identity_mark(local: bool, size: f32, color: Hsla) -> AnyElement {
-    if local {
-        symbol(LOCAL_ICON, size, color).into_any_element()
-    } else {
-        img(LOGO_ASSET)
-            .size(px(size))
-            .flex_none()
-            .into_any_element()
-    }
+fn identity_mark(size: f32) -> AnyElement {
+    img(LOGO_ASSET)
+        .size(px(size))
+        .flex_none()
+        .into_any_element()
 }
 
 fn prompt_bubble(prompt: &str) -> Div {

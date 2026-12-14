@@ -1,15 +1,11 @@
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use gpui_kit::*;
-use mcp::ReactionProposal;
 use teams_core::{AnnouncementBanner, FileCard, ImageRef, LinkPreview};
 
 use super::forward_select::SelectionSnapshot;
 use super::{ConversationView, HoverSlot, PENDING_KEY_PREFIX};
-use crate::agent_api::agent_label;
-use crate::agents::AgentRun;
 use crate::app_state::AppState;
 use crate::data::{account_card_images, public_card_images};
 use crate::forward_selection::block_reason;
@@ -27,7 +23,6 @@ use crate::views::message_row::{
     DeliveryActions, RightPress, RowActions, RowSelect, SharedRowAction,
 };
 use crate::views::post_card::{PostAction, PostActions};
-use crate::views::reaction_proposal_pill::ReactionPill;
 use crate::views::toolbar_placement::TimelineBounds;
 use crate::views::translation_line::{LineAction, TranslationActions};
 
@@ -38,8 +33,6 @@ pub(super) struct RenderEnv {
     pub drafting: bool,
     pub reply_editor: Option<(String, Entity<Composer>)>,
     pub timeline: TimelineBounds,
-    pub agent_runs: Rc<RefCell<HashMap<String, AgentRun>>>,
-    pub reaction_proposals: Rc<RefCell<HashMap<String, ReactionProposal>>>,
     pub forward_selection: Option<SelectionSnapshot>,
     pub right_press: RightPress,
     pub appearing: HashMap<String, AppearKind>,
@@ -120,39 +113,6 @@ impl RenderEnv {
                 app.update(cx, |state, cx| state.request_public_card_images(&cards, cx));
             });
         }
-    }
-
-    fn reaction_pill(&self, message: &MessageRow) -> Option<ReactionPill> {
-        let proposal = self
-            .reaction_proposals
-            .borrow()
-            .get(&message.key)
-            .cloned()?;
-        let (accept_view, discard_view) = (self.view.clone(), self.view.clone());
-        let (accept_key, discard_key) = (message.key.clone(), message.key.clone());
-        let (emoji, discard_id, accept_id) = (
-            proposal.emoji.clone(),
-            proposal.id.clone(),
-            proposal.id.clone(),
-        );
-        Some(ReactionPill {
-            agent: agent_label(proposal.agent.as_deref()),
-            emoji: proposal.emoji,
-            accept: Rc::new(move |cx| {
-                accept_view
-                    .update(cx, |this, cx| {
-                        this.accept_reaction(&accept_key, &accept_id, &emoji, cx)
-                    })
-                    .ok();
-            }),
-            discard: Rc::new(move |cx| {
-                discard_view
-                    .update(cx, |this, cx| {
-                        this.discard_reaction(&discard_key, &discard_id, cx)
-                    })
-                    .ok();
-            }),
-        })
     }
 
     fn bot_identity(
@@ -360,12 +320,6 @@ impl RenderEnv {
             }
         });
         let bot = self.bot_identity(message, cx);
-        let actionable_run = (is_real && !message.deleted)
-            .then(|| self.agent_runs.borrow().get(&message.key).cloned())
-            .flatten();
-        let reaction_proposal = (is_real && !message.deleted)
-            .then(|| self.reaction_pill(message))
-            .flatten();
         let translation = (is_real && !message.deleted)
             .then(|| self.translation_actions(message))
             .flatten();
@@ -416,9 +370,7 @@ impl RenderEnv {
                 .is_pinned(&message.conversation_id, &message.key),
             translation,
             timeline: self.timeline.clone(),
-            agent_run: actionable_run,
             call: self.call_actions(message, cx),
-            reaction_proposal,
             undo_delete: self.undo_delete_action(message, is_real, view, cx),
             compact: self.app.read(cx).account_chat_settings().message_density
                 == teams_core::MessageDensity::Compact,

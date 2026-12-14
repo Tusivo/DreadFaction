@@ -26,11 +26,11 @@ use super::rail::RailView;
 use super::shortcuts::{
     ClearChatFilters, DeclineCall, FilterMeetingChats, FilterMutedChats, FilterNonMeetingChats,
     FilterUnreadChats, FindInChat, HangUpCall, JoinMeetingFromToast, JumpToLastReadOrNewest,
-    NextConversation, OpenActivity, OpenAgents, OpenCalendar, OpenCallsTab, OpenChannelsTab,
-    OpenChatFilter, OpenChatsTab, OpenLobbyList, OpenSaved, OpenSettings, PopOutSelectedChat,
-    PreviousConversation, PushToTalk, Scope, ShowShortcuts, StartAudioCall, StartVideoCall,
-    ToggleCallCamera, ToggleCallHand, ToggleCallShare, ZoomIn, ZoomOut, ZoomReset, ZoomShareIn,
-    ZoomShareOut, ZoomShareReset,
+    NextConversation, OpenActivity, OpenCalendar, OpenCallsTab, OpenChannelsTab, OpenChatFilter,
+    OpenChatsTab, OpenLobbyList, OpenSaved, OpenSettings, PopOutSelectedChat, PreviousConversation,
+    PushToTalk, Scope, ShowShortcuts, StartAudioCall, StartVideoCall, ToggleCallCamera,
+    ToggleCallHand, ToggleCallShare, ZoomIn, ZoomOut, ZoomReset, ZoomShareIn, ZoomShareOut,
+    ZoomShareReset,
 };
 use super::shortcuts_dialog::{ShortcutsDialog, ShortcutsDialogEvent};
 use super::sidebar::{SidebarEvent, SidebarTab, SidebarView};
@@ -41,7 +41,6 @@ use super::switcher::{Switcher, SwitcherEvent, candidates_from};
 use super::title_bar::{mode_label, render_title_bar, update_button};
 use super::window_zoom::{WindowZoom, change_zoom};
 use crate::activity::ActivityCenter;
-use crate::agents::{AgentRunsEvent, StartDialog, StartDialogEvent, StartRequest};
 use crate::app_state::{AppEvent, AppState, QuickView, Selection, selection_for};
 use crate::call::{CallMedia, CallWindows, ZoomStep};
 use crate::chat_filter::ChatFilterPill;
@@ -241,7 +240,6 @@ pub struct AppShell {
     status_dialog: Option<Entity<StatusMessageDialog>>,
     calendar_event_peek: Option<Entity<EventPeek>>,
     shortcuts_dialog: Option<Entity<ShortcutsDialog>>,
-    agent_dialog: Option<Entity<StartDialog>>,
     settings_dialog: Option<Entity<SettingsDialog>>,
     profile_card: Option<Entity<ProfileCard>>,
     focus_handle: FocusHandle,
@@ -264,8 +262,6 @@ pub struct AppShell {
     _subscription: Subscription,
     _panel_subscriptions: [Subscription; 2],
     _sidebar_subscription: Subscription,
-    _agents_subscription: Option<Subscription>,
-    _agent_subscription: Option<Subscription>,
     _escape_observation: Subscription,
     _activation_observation: Subscription,
 }
@@ -354,20 +350,6 @@ impl AppShell {
         let quick_pane = cx.new(|cx| QuickViewPane::new(state.clone(), activity.clone(), cx));
         let manage_team_page = cx.new(|cx| ManageTeamPage::new(state.clone(), window, cx));
         let calls_page = cx.new(|cx| CallsPage::new(state.clone(), window, cx));
-        let agents_panel = crate::agents::runs_handle(cx)
-            .map(|runs| cx.new(|cx| crate::agents::AgentsPanel::new(runs, cx)));
-        let agents_subscription = agents_panel.as_ref().map(|panel| {
-            cx.subscribe(
-                panel,
-                |this, _, event: &crate::agents::AgentsPanelEvent, cx| {
-                    let crate::agents::AgentsPanelEvent::Open {
-                        conversation_id,
-                        message_id,
-                    } = event;
-                    this.open_message(conversation_id, message_id, cx);
-                },
-            )
-        });
         let panel_subscriptions = [
             cx.subscribe(
                 &activity_panel,
@@ -402,23 +384,7 @@ impl AppShell {
                 );
             }),
         ];
-        let agent_subscription = crate::agents::runs_handle(cx).map(|runs| {
-            cx.subscribe_in(
-                &runs,
-                window,
-                |this, _, event: &AgentRunsEvent, window, cx| match event {
-                    AgentRunsEvent::StartRequested(request) => {
-                        this.open_agent_dialog(request.clone(), window, cx)
-                    }
-                    AgentRunsEvent::OpenSettings => {
-                        this.open_settings(SettingsSection::Agents, window, cx)
-                    }
-                    AgentRunsEvent::Finished(_) => {}
-                },
-            )
-        });
-        let sidebar =
-            cx.new(|cx| SidebarView::new(state.clone(), activity_panel, agents_panel, cx));
+        let sidebar = cx.new(|cx| SidebarView::new(state.clone(), activity_panel, cx));
         let sidebar_subscription = cx.subscribe_in(
             &sidebar,
             window,
@@ -559,7 +525,6 @@ impl AppShell {
             status_dialog: None,
             calendar_event_peek: None,
             shortcuts_dialog: None,
-            agent_dialog: None,
             settings_dialog: None,
             profile_card: None,
             focus_handle,
@@ -577,8 +542,6 @@ impl AppShell {
             _subscription: subscription,
             _panel_subscriptions: panel_subscriptions,
             _sidebar_subscription: sidebar_subscription,
-            _agents_subscription: agents_subscription,
-            _agent_subscription: agent_subscription,
             _escape_observation: escape_observation,
             _activation_observation: activation_observation,
         };
@@ -1011,47 +974,6 @@ impl AppShell {
         cx.notify();
     }
 
-    fn open_agent_dialog(
-        &mut self,
-        request: StartRequest,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(runs) = crate::agents::runs_handle(cx) else {
-            return;
-        };
-        let settings = runs.read(cx).settings();
-        let Some(action) = settings
-            .actions
-            .iter()
-            .find(|action| action.id == request.action_id)
-            .cloned()
-        else {
-            return;
-        };
-        let agent_name = settings
-            .agents
-            .iter()
-            .find(|agent| agent.id == action.agent_id)
-            .map(|agent| agent.name.clone())
-            .unwrap_or_default();
-        self.switcher = None;
-        let app = self.state.clone();
-        let dialog = cx.new(|cx| StartDialog::new(app, request, action, &agent_name, window, cx));
-        cx.subscribe_in(
-            &dialog,
-            window,
-            |this, _, _: &StartDialogEvent, window, cx| {
-                this.agent_dialog = None;
-                window.focus(&this.focus_handle, cx);
-                cx.notify();
-            },
-        )
-        .detach();
-        self.agent_dialog = Some(dialog);
-        cx.notify();
-    }
-
     fn open_settings(
         &mut self,
         section: SettingsSection,
@@ -1377,7 +1299,6 @@ impl Render for AppShell {
             self.forward_dialog.is_some(),
             self.status_dialog.is_some(),
             self.shortcuts_dialog.is_some(),
-            self.agent_dialog.is_some(),
             self.settings_dialog.is_some(),
         ]
         .into_iter()
@@ -1541,11 +1462,6 @@ impl Render for AppShell {
                 this.close_lightbox(window, cx);
                 this.sidebar
                     .update(cx, |sidebar, cx| sidebar.show_calendar(cx));
-            }))
-            .on_action(cx.listener(|this, _: &OpenAgents, window, cx| {
-                this.close_lightbox(window, cx);
-                this.sidebar
-                    .update(cx, |sidebar, cx| sidebar.show_agents(cx));
             }))
             .on_action(cx.listener(|this, _: &OpenChatsTab, window, cx| {
                 this.close_lightbox(window, cx);
@@ -1717,7 +1633,6 @@ impl Render for AppShell {
             .children(self.status_dialog.clone())
             .children(self.calendar_event_peek.clone())
             .children(self.shortcuts_dialog.clone())
-            .children(self.agent_dialog.clone())
             .children(self.settings_dialog.clone())
             .children(self.profile_card.clone())
             .child(crate::frame_log::probe("last"))

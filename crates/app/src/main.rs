@@ -5,8 +5,6 @@
 
 mod active_appearance;
 mod active_locale;
-mod agent_direct;
-pub mod agents;
 #[cfg(target_os = "macos")]
 mod app_menu;
 pub mod call;
@@ -576,11 +574,6 @@ fn main() {
             mac_terminate::attach(&state, cx);
             #[cfg(target_os = "macos")]
             app_menu::install(state.clone(), cx);
-            if mode.capabilities().mcp_agents {
-                agent_api::init(state.read(cx).store.clone(), arguments.demo, cx);
-                agents::install(state.clone(), cx);
-                agent_direct::install(state.clone(), cx);
-            }
             if arguments.demo {
                 demo::start_session(&state, cx);
             }

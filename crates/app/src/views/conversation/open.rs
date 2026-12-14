@@ -54,9 +54,6 @@ impl ConversationView {
         self.toolbar_suppressed = None;
         self.context_menu = None;
         self.right_press.clear();
-        self.agent_layouts.clear();
-        self.agent_runs.borrow_mut().clear();
-        self.reaction_proposals.borrow_mut().clear();
         let title = selection_title(&self.app.read(cx).sidebar, &selection);
         let mode = match selection {
             Selection::Chat(_) => ViewMode::Flat,
@@ -87,8 +84,6 @@ impl ConversationView {
         });
         let state = self.app.read(cx);
         self.opened_offline = state.engine.is_none() && !state.mode.demo;
-        self.refresh_agent_runs(cx);
-        self.refresh_reaction_pills(cx);
         self.sync_generation += 1;
         self.reset_channel_tabs(cx);
         self.reset_recap(cx);

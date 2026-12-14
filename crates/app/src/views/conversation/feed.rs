@@ -19,8 +19,6 @@ use crate::views::channel_tabs::ChannelPane;
 use crate::views::composer::{Composer, ComposerEvent, ReplyPreview};
 use crate::views::post_card::{PostAction, post_in_channel_card};
 
-const FEED_CARD_TOP: f32 = 12.;
-
 pub(super) struct FeedStash {
     scroller: Entity<MessageScrollerState>,
     rows: Rc<RefCell<Vec<Row>>>,
@@ -264,7 +262,6 @@ impl ConversationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.report_composer_activity(event, cx);
         match event {
             ComposerEvent::Submit(outgoing) => {
                 let Some(root_id) = self.reply_root.clone() else {
@@ -306,9 +303,6 @@ impl ConversationView {
         if !self.in_feed() || self.pane != ChannelPane::Posts {
             return None;
         }
-        let proposal_card = self
-            .render_proposal_card(cx)
-            .map(|card| div().w_full().pt(px(FEED_CARD_TOP)).child(card));
         if !self.new_post_open {
             let view = cx.entity().downgrade();
             let announce_view = view.clone();
@@ -325,7 +319,6 @@ impl ConversationView {
                 v_flex()
                     .w_full()
                     .flex_none()
-                    .children(proposal_card)
                     .child(div().w_full().flex_none().px(px(20.)).py(px(12.)).child(
                         post_in_channel_card(&self.app.read(cx).directory, open, announce),
                     ))
@@ -354,7 +347,6 @@ impl ConversationView {
             v_flex()
                 .w_full()
                 .flex_none()
-                .children(proposal_card)
                 .child(div().w_full().pt(px(12.)).child(self.composer.clone()))
                 .children(cancel)
                 .into_any_element(),

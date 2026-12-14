@@ -23,15 +23,14 @@ use super::platform::{
 use super::ring_view::RingView;
 use super::rules::{
     ChatKind, Decision, Environment, Incoming, Preview, Settings, SoundThrottle, decide,
-    decide_proposal, in_call, meeting_start_sound, ringtone_for, should_flash, should_ringback,
+    decide_own_feature, in_call, meeting_start_sound, ringtone_for, should_flash, should_ringback,
     shows_preview,
 };
 use super::settings;
 use super::sound_cache::{self, SoundHandle};
 use super::sounds::{CallTone, Ringtone};
 use super::stack::{
-    AgentToast, AgentToastKind, FADE_IN, FAST_FADE, ReplyState, SENT_DURATION, SLOW_FADE,
-    ToastModel, ToastStack,
+    FADE_IN, FAST_FADE, ReplyState, SENT_DURATION, SLOW_FADE, ToastModel, ToastStack,
 };
 use super::taskbar::taskbar_badge_count;
 use super::text::describe;
@@ -40,8 +39,6 @@ use super::urgent_repeat::UrgentRepeats;
 use crate::active_appearance::{self, ActiveAppearance};
 use crate::active_locale::ActiveLocale;
 use crate::activity::ActivityCenter;
-use crate::agent_api::{self, pending::PendingProposal};
-use crate::agents::{AgentRun, AgentRunsEvent, RunState};
 use crate::app_state::{AppEvent, AppState, selection_for};
 use crate::appearance::AppIcon;
 use crate::autostart::{self, StartupSettings};
@@ -61,7 +58,6 @@ const DEMO_RING_ENV: &str = "TEAMS_DEMO_RING";
 const DEMO_RING_KIND_ENV: &str = "TEAMS_DEMO_RING_KIND";
 const DEMO_CALL_ENV: &str = "TEAMS_DEMO_CALL";
 const DEMO_SCENE_DELAY: Duration = Duration::from_millis(1500);
-const AGENT_BODY_LINES: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum CallToast {
@@ -139,10 +135,6 @@ pub struct NotificationCenter {
     _activity_observation: Subscription,
     _appearance_observation: Subscription,
     _locale_observation: Subscription,
-    _agent_subscription: Option<Subscription>,
-    started_at: DateTime<Utc>,
-    known_proposals: HashSet<String>,
-    _proposal_observation: Option<Subscription>,
 }
 
 impl NotificationCenter {
@@ -176,21 +168,7 @@ impl NotificationCenter {
             this.on_app_event(event, cx);
         });
         let activity_observation = cx.observe(&activity, |this, _, cx| this.refresh_badge(cx));
-        let agent_subscription = crate::agents::runs_handle(cx).map(|runs| {
-            cx.subscribe(&runs, |this, runs, event: &AgentRunsEvent, cx| {
-                if let AgentRunsEvent::Finished(run_id) = event
-                    && let Some(run) = runs.read(cx).get(*run_id).cloned()
-                {
-                    this.present_agent_run(&run, cx);
-                }
-            })
-        });
-        let proposal_observation =
-            agent_api::handle(cx).map(|api| cx.observe(&api, |this, _, cx| this.on_proposals(cx)));
         let center = NotificationCenter {
-            started_at: Utc::now(),
-            known_proposals: HashSet::new(),
-            _proposal_observation: proposal_observation,
             main_window: window.window_handle(),
             main_native: platform::native_handle(window),
             settings,
@@ -242,7 +220,6 @@ impl NotificationCenter {
             _activity_observation: activity_observation,
             _appearance_observation: appearance_observation,
             _locale_observation: locale_observation,
-            _agent_subscription: agent_subscription,
         };
         cx.spawn(async move |this, cx| {
             loop {
@@ -610,7 +587,7 @@ impl NotificationCenter {
 
     fn own_feature_decision(&self, cx: &mut Context<Self>) -> Decision {
         let environment = self.environment("", cx);
-        decide_proposal(
+        decide_own_feature(
             &self.settings,
             teams_core::DesktopNotifications::MatchAllChats,
             environment,
@@ -663,148 +640,6 @@ impl NotificationCenter {
         let user_id = user_id.to_owned();
         self.app
             .update(cx, |state, cx| state.request_avatars(vec![user_id], cx));
-        self.sync_windows(cx);
-    }
-
-    pub fn present_agent_run(&mut self, run: &AgentRun, cx: &mut Context<Self>) {
-        let decision = self.own_feature_decision(cx);
-        if !decision.toast {
-            return;
-        }
-        let failed = matches!(run.state, RunState::Failed { .. });
-        let verb = if failed { "failed" } else { "finished" };
-        let body = if failed {
-            run.current_step.clone()
-        } else {
-            first_lines(&run.final_text, AGENT_BODY_LINES)
-        };
-        let toast = AgentToast {
-            kind: AgentToastKind::Run {
-                run_id: run.id,
-                session_id: run.session_id.clone(),
-                failed,
-            },
-            header: format!(
-                "{} - {} - {}",
-                run.action_label,
-                run.agent_name,
-                run.elapsed_text()
-            ),
-            title: format!(
-                "{} {verb}: {} for {}",
-                run.agent_name, run.action_label, run.sender_name
-            ),
-            body: if body.is_empty() {
-                "Done".to_owned()
-            } else {
-                body
-            },
-        };
-        let now = Instant::now();
-        let id = self
-            .stack
-            .push_agent(toast, &run.conversation_id, &run.message_id, now);
-        if let Some(model) = self.stack.get_mut(id) {
-            model.time = chrono::Local::now()
-                .format(crate::format::clock_format())
-                .to_string();
-        }
-        if decision.sound && !self.app.read(cx).mode.demo {
-            self.play_notification_sound(cx);
-        }
-        self.sync_windows(cx);
-    }
-
-    pub fn agent_toast_follow_up(&mut self, id: u64, cx: &mut Context<Self>) {
-        let Some(agent) = self.stack.get(id).and_then(|toast| toast.agent.clone()) else {
-            return;
-        };
-        self.drop_toast(id, cx);
-        match agent.kind {
-            AgentToastKind::Run {
-                run_id,
-                failed: true,
-                ..
-            } => crate::agents::retry_run(run_id, cx),
-            AgentToastKind::Run { session_id, .. } => crate::agents::open_session(&session_id, cx),
-            AgentToastKind::Proposal { .. } => {}
-        }
-    }
-
-    fn on_proposals(&mut self, cx: &mut Context<Self>) {
-        let pending = agent_api::pending_proposals(cx);
-        let unseen: HashSet<&str> = pending
-            .iter()
-            .filter(|proposal| !proposal.seen)
-            .map(|proposal| proposal.id.as_str())
-            .collect();
-        let resolved: Vec<u64> = self
-            .stack
-            .ids()
-            .into_iter()
-            .filter(|id| {
-                self.stack
-                    .get(*id)
-                    .and_then(|toast| toast.agent.as_ref()?.proposal_id())
-                    .is_some_and(|proposal_id| !unseen.contains(proposal_id))
-            })
-            .collect();
-        for id in resolved {
-            self.drop_toast(id, cx);
-        }
-        let arrived: Vec<PendingProposal> = pending
-            .iter()
-            .filter(|proposal| {
-                !self.known_proposals.contains(&proposal.id)
-                    && !proposal.seen
-                    && proposal.created_at >= self.started_at
-            })
-            .cloned()
-            .collect();
-        self.known_proposals = pending.into_iter().map(|proposal| proposal.id).collect();
-        for proposal in arrived {
-            self.present_proposal(&proposal, cx);
-        }
-        self.refresh_badge(cx);
-    }
-
-    fn present_proposal(&mut self, proposal: &PendingProposal, cx: &mut Context<Self>) {
-        let state = self.app.read(cx);
-        let desktop = state.chat_desktop_notifications(&proposal.conversation_id);
-        let conversation =
-            agent_api::pending::conversation_label(&state.sidebar, &proposal.conversation_id);
-        let environment = self.environment(&proposal.conversation_id, cx);
-        let decision = decide_proposal(&self.settings, desktop, environment);
-        if !decision.toast {
-            return;
-        }
-        let toast = AgentToast {
-            kind: AgentToastKind::Proposal {
-                proposal_id: proposal.id.clone(),
-            },
-            header: conversation.unwrap_or_else(|| proposal.agent.to_owned()),
-            title: proposal.title(),
-            body: proposal.detail(),
-        };
-        let id = self.stack.push_agent(
-            toast,
-            &proposal.conversation_id,
-            proposal.jump_message_id(),
-            Instant::now(),
-        );
-        if let Some(model) = self.stack.get_mut(id) {
-            model.time = chrono::Local::now()
-                .format(crate::format::clock_format())
-                .to_string();
-        }
-        if decision.sound && !self.demo_mode {
-            self.play_notification_sound(cx);
-        }
-        if should_flash(&self.settings, decision.toast, self.main_window_active(cx))
-            && let Some(native) = self.main_native
-        {
-            platform::flash(native);
-        }
         self.sync_windows(cx);
     }
 
@@ -924,12 +759,8 @@ impl NotificationCenter {
             .visible()
             .iter()
             .map(|toast| {
-                let lines = match &toast.agent {
-                    Some(agent) => wrapped_lines(&agent.body, layout::AGENT_BODY_WIDTH, cx),
-                    None => {
-                        preview_lines(&describe(toast, shows_preview(&self.settings)).preview, cx)
-                    }
-                };
+                let lines =
+                    preview_lines(&describe(toast, shows_preview(&self.settings)).preview, cx);
                 layout::toast_height(toast, lines)
             })
             .collect();
@@ -1447,9 +1278,9 @@ impl NotificationCenter {
         if !message_toasts.is_empty() || !self.desktop_history.is_empty() {
             let state = self.app.read(cx);
             let unread = unread_conversation_ids(&state.sidebar);
-            let chat_messages = message_toasts.iter().filter(|toast| {
-                toast.agent.is_none() && !toast.status_change && !toast.conversation_id.is_empty()
-            });
+            let chat_messages = message_toasts
+                .iter()
+                .filter(|toast| !toast.status_change && !toast.conversation_id.is_empty());
             for toast in chat_messages {
                 self.desktop_history.published(
                     &toast.conversation_id,
@@ -1473,10 +1304,6 @@ impl NotificationCenter {
                         message_id: toast.message_id.clone(),
                         org: toast.org.clone(),
                         is_channel: matches!(toast.kind, ChatKind::Channel { .. }),
-                        proposal_id: toast
-                            .agent
-                            .as_ref()
-                            .and_then(|agent| agent.proposal_id().map(str::to_owned)),
                     },
                 );
             }
@@ -1754,7 +1581,7 @@ impl NotificationCenter {
             &state.sidebar,
             self.activity.read(cx).feed(),
             state.directory.section_settings.adaptive_rail(),
-        ) + crate::agent_api::unseen_proposal_count(cx);
+        );
         let still_unread = unread_conversation_ids(&state.sidebar);
         self.unread_mentions
             .retain(|conversation_id| still_unread.contains(conversation_id.as_str()));
@@ -1921,22 +1748,14 @@ impl NotificationCenter {
             });
             return;
         }
-        let Some((conversation_id, message_id, proposal_id)) = self.stack.get(id).map(|toast| {
-            (
-                toast.conversation_id.clone(),
-                toast.message_id.clone(),
-                toast
-                    .agent
-                    .as_ref()
-                    .and_then(|agent| agent.proposal_id().map(str::to_owned)),
-            )
-        }) else {
+        let Some((conversation_id, message_id)) = self
+            .stack
+            .get(id)
+            .map(|toast| (toast.conversation_id.clone(), toast.message_id.clone()))
+        else {
             return;
         };
         self.drop_toast(id, cx);
-        if let Some(proposal_id) = proposal_id {
-            agent_api::mark_proposal_seen(&proposal_id, cx);
-        }
         self.open_conversation(&conversation_id, message_id, cx);
     }
 
@@ -1980,9 +1799,6 @@ impl NotificationCenter {
         target: super::desktop_targets::DesktopTarget,
         cx: &mut Context<Self>,
     ) {
-        if let Some(proposal_id) = &target.proposal_id {
-            agent_api::mark_proposal_seen(proposal_id, cx);
-        }
         if let Some(org) = target.org {
             self.app.update(cx, |state, cx| {
                 state.switch_org(&org, Some(&target.conversation_id), cx)
@@ -2162,15 +1978,6 @@ fn demo_scene() -> Option<DemoScene> {
 fn demo_ring_delay() -> Option<Duration> {
     let seconds: f32 = std::env::var(DEMO_RING_ENV).ok()?.trim().parse().ok()?;
     (seconds >= 0.).then(|| Duration::from_secs_f32(seconds))
-}
-
-fn first_lines(text: &str, count: usize) -> String {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .take(count)
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn preview_lines(text: &str, cx: &App) -> usize {

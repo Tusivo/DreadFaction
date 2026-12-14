@@ -17,12 +17,10 @@ use super::message_row::{
 };
 use super::profile_card::opens_profile;
 use super::reaction_pills::{PILL_HEIGHT, reaction_pills};
-use super::reaction_proposal_pill::reaction_pill;
 use super::scheduled_toolbar::scheduled_toolbar;
 use super::toolbar_placement::placed_toolbar;
 use super::translation_line::translation_line;
 use super::widgets::{icon, symbol};
-use crate::agents::run_chip;
 use crate::data::Directory;
 use crate::rows::{Delivery, MessageRow, PostRow};
 use crate::theme;
@@ -281,8 +279,6 @@ fn message_block(
         highlighted,
         translation: translation_actions,
         timeline,
-        agent_run,
-        reaction_proposal,
         open_context,
         right_press,
         context_menu,
@@ -314,9 +310,7 @@ fn message_block(
         .children(subject)
         .child(content)
         .children(translation)
-        .children(note)
-        .children(agent_run.map(|run| run_chip(&run, theme::surface_raised())))
-        .children(reaction_proposal.map(|pill| reaction_pill(pill, &row.key)));
+        .children(note);
     let avatar = opens_profile(
         div().id(ElementId::Name(format!("post-avatar-{index}").into())),
         profile_user,

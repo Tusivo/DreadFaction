@@ -17,10 +17,6 @@ use super::scroll_edge::{scroll_offset, with_top_edge};
 use super::sidebar::SIDEBAR_SCROLL_DIVIDER;
 use super::widgets::{Corner, corner_badge, dot, icon, symbol};
 use crate::activity::{ActivityCenter, Entry, Filter, Kind};
-use crate::agent_api::{
-    self,
-    pending::{PendingKind, PendingProposal, conversation_label as proposal_conversation_label},
-};
 use crate::app_state::{AppEvent, AppState, chat_title};
 use crate::chat_filter::{FEWER_FILTERS, MORE_FILTERS};
 use crate::data::is_one_on_one;
@@ -44,8 +40,6 @@ const EMPTY_HEIGHT: f32 = 84.;
 const FALLBACK_VIEWPORT: f32 = 900.;
 const VIEWPORT_MARGIN: f32 = 300.;
 const FILTER_KEY: &str = "activity_filter";
-const PROPOSALS_LABEL: &str = "Agent proposals";
-pub const ACTIVITY_PROPOSALS_TAG: &str = "shell/islands/sidebar/activity-proposals";
 
 pub enum ActivityPanelEvent {
     OpenSettings,
@@ -322,44 +316,6 @@ impl ActivityPanel {
         .on_click(move |_, _, cx| panel.update(cx, |this, cx| this.open(&id, cx)))
         .into_any_element()
     }
-
-    fn proposal_row(
-        &self,
-        pending: &PendingProposal,
-        sidebar: &Sidebar,
-        today: NaiveDate,
-        offset: app_base::format::Zone,
-        panel: Entity<ActivityPanel>,
-    ) -> AnyElement {
-        let group = SharedString::from(format!("activity-proposal-group-{}", pending.id));
-        let label = proposal_conversation_label(sidebar, &pending.conversation_id);
-        let proposal_id = pending.id.clone();
-        let opened = pending.clone();
-        row_frame(RowParts {
-            element_id: format!("activity-proposal-{}", pending.id),
-            avatar: agent_avatar().into_any_element(),
-            marker: proposal_marker(pending, group.clone()),
-            group,
-            headline: pending.headline(label.as_deref()),
-            headline_wraps: false,
-            detail: pending.detail(),
-            lines: Vec::new(),
-            unread: !pending.seen,
-            time: format::list_time_label(pending.created_at, today, offset),
-            mark_read: Rc::new(move |cx: &mut App| agent_api::mark_proposal_seen(&proposal_id, cx)),
-        })
-        .on_click(move |_, _, cx| panel.update(cx, |this, cx| this.open_proposal(&opened, cx)))
-        .into_any_element()
-    }
-
-    fn open_proposal(&mut self, pending: &PendingProposal, cx: &mut Context<Self>) {
-        agent_api::mark_proposal_seen(&pending.id, cx);
-        cx.emit(ActivityPanelEvent::Open {
-            conversation_id: pending.conversation_id.clone(),
-            message_id: pending.jump_message_id().to_owned(),
-            link: None,
-        });
-    }
 }
 
 struct RowParts {
@@ -474,26 +430,6 @@ fn row_frame(parts: RowParts) -> Stateful<Div> {
         )
 }
 
-fn agent_avatar() -> Div {
-    div()
-        .size(px(AVATAR_SIZE))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .bg(theme::accent_soft())
-        .child(icon(IconName::Bot, 16., theme::accent_text()))
-}
-
-fn admits_proposal(filter: Filter, pending: &PendingProposal) -> bool {
-    match filter {
-        Filter::All => true,
-        Filter::Mentions => false,
-        Filter::Unread => !pending.seen,
-        Filter::Replies | Filter::Reactions | Filter::MissedCalls => false,
-    }
-}
-
 fn status_slot(element_id: String, unread: bool, group: SharedString, mark_read: MarkRead) -> Div {
     let slot = div()
         .h(px(MARK_READ_SIZE))
@@ -550,18 +486,6 @@ fn marker_frame(row_group: SharedString) -> Div {
         .group_hover(row_group, |marker| marker.border_color(theme::row_hover()))
         .bg(theme::surface_raised())
         .text_size(px(10.))
-}
-
-fn proposal_marker(pending: &PendingProposal, row_group: SharedString) -> Div {
-    let marker = marker_frame(row_group);
-    match &pending.kind {
-        PendingKind::Reply { .. } => {
-            marker.child(icon(IconName::MessageCircle, 10., theme::text_muted()))
-        }
-        PendingKind::Reaction { glyph, .. } => marker
-            .font_family(theme::EMOJI_FONT_FAMILY)
-            .child(emoji_presentation(glyph)),
-    }
 }
 
 fn kind_marker(entry: &Entry, row_group: SharedString) -> Div {
@@ -813,7 +737,6 @@ fn location_line(entry: &Entry, sidebar: &Sidebar) -> Option<String> {
 }
 
 enum Slot<'a> {
-    Proposals(Vec<PendingProposal>),
     Header(&'static str),
     Row(&'a Entry, RowText),
     Empty,
@@ -822,7 +745,6 @@ enum Slot<'a> {
 impl Slot<'_> {
     fn height(&self) -> f32 {
         match self {
-            Slot::Proposals(proposals) => HEADER_HEIGHT + proposals.len() as f32 * ROW_HEIGHT,
             Slot::Header(_) => HEADER_HEIGHT,
             Slot::Row(_, text) => text.height(),
             Slot::Empty => EMPTY_HEIGHT,
@@ -886,13 +808,6 @@ impl Render for ActivityPanel {
         };
         let text_width = list_width - ROW_CHROME_WIDTH;
         let mut slots: Vec<Slot> = Vec::new();
-        let proposals: Vec<PendingProposal> = agent_api::pending_proposals(cx)
-            .into_iter()
-            .filter(|pending| admits_proposal(self.filter, pending))
-            .collect();
-        if !proposals.is_empty() {
-            slots.push(Slot::Proposals(proposals));
-        }
         for section in &sections {
             slots.push(Slot::Header(section.bucket.label()));
             slots.extend(section.entries.iter().map(|entry| {
@@ -939,13 +854,6 @@ impl Render for ActivityPanel {
         }
         for slot in visible_slots {
             rows.push(match slot {
-                Slot::Proposals(proposals) => v_flex()
-                    .debug_selector(|| ACTIVITY_PROPOSALS_TAG.into())
-                    .child(group_header(PROPOSALS_LABEL))
-                    .children(proposals.iter().map(|pending| {
-                        self.proposal_row(pending, &state.sidebar, today, offset, panel.clone())
-                    }))
-                    .into_any_element(),
                 Slot::Header(label) => group_header(label).into_any_element(),
                 Slot::Row(entry, text) => self.row(
                     entry,

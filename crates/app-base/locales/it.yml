@@ -47,8 +47,6 @@ settings:
     calls: Chiamate
     calendar: Calendario
     devices: Dispositivi
-    agents: Agenti
-    mcp: MCP
     help: Guida
     about: Informazioni
   devices:
@@ -229,13 +227,11 @@ rail:
   teams: Team
   calendar: Calendario
   calls: Chiamate
-  agents: Agenti
   shortcut_activity: Apri Attività
   shortcut_chats: Mostra le chat
   shortcut_channels: Mostra i canali
   shortcut_calendar: Apri Calendario
   shortcut_calls: Mostra Chiamate
-  shortcut_agents: Apri Agenti
 app_menu:
   about: "Informazioni su %{app}"
   settings: Impostazioni…
@@ -601,43 +597,6 @@ calendar:
     m10: ottobre
     m11: novembre
     m12: dicembre
-agents:
-  start:
-    new_session: Nuova sessione
-    recent_sessions: Sessioni recenti
-    other_sessions: Altre sessioni
-    recent: Recenti
-    browse: Sfoglia...
-    session: Sessione
-    working_dir: Directory di lavoro
-    message_to_session: Messaggio per la sessione
-    extra_instructions: Istruzioni aggiuntive (facoltative)
-    show_prompt: Mostra prompt
-    send: Invia
-    allow_and_start: Consenti e avvia
-    start: Avvia
-    message_placeholder: Digita il messaggio da inviare
-    chat_invisible: "Gli agenti non possono ancora vedere questa chat."
-  settings:
-    note: "Gli agenti ricevono il messaggio, il mittente e fino a 20 messaggi precedenti. Nulla viene inviato a Teams senza di te."
-    on_this_computer: SU QUESTO COMPUTER
-    scan_again: Analizza di nuovo
-    no_cli_found: "Nessuna CLI di Claude, Copilot, Codex, Cursor o Antigravity è in attesa di essere aggiunta."
-    agents_header: AGENTI
-    actions_header: AZIONI - IN QUESTO ORDINE NEL MENU
-    write_with: Scrivi con
-    rewrite_hint: Riscrivi nella casella di composizione e nell'isola dell'assistente della chat. Microsoft Copilot richiede la licenza.
-    answer_with: "Rispondi con %{name}"
-    new_action: Nuova azione
-    custom_agent: Agente personalizzato
-    unknown_agent: Agente sconosciuto
-  run:
-    open_session: Apri sessione
-    log: Log
-    failed: Non riuscito
-    stopped: Interrotto
-    no_output: Nessun output
-    no_steps: Ancora nessun passaggio
 auth:
   sign_in: Accedi
   splash:
@@ -696,7 +655,6 @@ sidebar:
   pinned: Fissati
   quick_views: Visualizzazioni rapide
   teams: Team
-  proposal_from: "Proposta da %{agent}"
   show_message_previews: Mostra anteprime dei messaggi
   mark_all_read: Segna tutto come letto
   collapse_all: Comprimi tutte le sezioni
@@ -846,20 +804,6 @@ conversation:
     position: "%{position} di %{total}"
   deleted_tombstone: Questo messaggio è stato eliminato.
   undo_delete: Annulla
-proposal:
-  send_and_allow: Invia e consenti per
-  free_writing: "%{agent} scrive qui senza revisione fino alle %{time}"
-  just_now: adesso
-  minutes_ago: "%{count} min fa"
-  hours_ago: "%{count} h fa"
-  days_ago: "%{count} g fa"
-  proposes_post: "%{agent} propone un post"
-  proposes_reply: "%{agent} propone una risposta"
-  outdated: "La risposta di %{agent} non è aggiornata - hai risposto alle %{time}"
-  could_not_send: "Impossibile inviare - %{reason}"
-  mentions: "Menzioni: %{names}"
-  edit: Modifica
-  discard: Scarta
 composer:
   placeholder: Digita un messaggio
   message_to: "Messaggio per %{name}"

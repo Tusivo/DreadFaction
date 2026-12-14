@@ -685,14 +685,6 @@ impl AppState {
             }
             _ => {}
         }
-        if let (CallUpdate::Caption(entry), Some(thread)) = (&update, call.chat_thread()) {
-            let speaker = if entry.display_name.is_empty() {
-                "Someone"
-            } else {
-                &entry.display_name
-            };
-            crate::agent_api::note_caption(thread, &entry.id, speaker, &entry.text, cx);
-        }
         let sharer_before = call.model.screen_sharer.clone();
         let local_share_before = call.model.local_share_source.is_some();
         let lobby_before = call.model.lobby_mris();
@@ -773,9 +765,6 @@ impl AppState {
             .then(|| CallEndScreen::for_call(call, &reason))
             .flatten();
         call.pictures.clear(cx);
-        if let Some(thread) = call.chat_thread() {
-            crate::agent_api::clear_captions(thread, cx);
-        }
         // A drag that was still going when the call ended never saw its
         // mouse-up.
         self.save_call_side_panel_width();

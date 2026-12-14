@@ -83,28 +83,8 @@ pub fn message_payload(
     labels: &MessageLabels,
 ) -> DesktopPayload {
     let text = describe(model, preview_on);
-    let body = if model.agent.is_some() {
-        if text.preview.is_empty() {
-            model
-                .agent
-                .as_ref()
-                .map(|agent| agent.body.clone())
-                .unwrap_or_default()
-        } else {
-            text.preview.clone()
-        }
-    } else {
-        text.preview.clone()
-    };
-    let summary = if let Some(agent) = &model.agent {
-        if agent.title.is_empty() {
-            text.title.clone()
-        } else {
-            agent.title.clone()
-        }
-    } else {
-        text.title.clone()
-    };
+    let body = text.preview.clone();
+    let summary = text.title.clone();
     let mention = model.mentions_me;
     let timeout_ms = if mention {
         MENTION_DURATION.as_millis() as i32
@@ -123,7 +103,7 @@ pub fn message_payload(
             label: labels.mark_read.clone(),
         });
     }
-    if model.agent.is_none() && !model.status_change && model.org.is_none() {
+    if !model.status_change && model.org.is_none() {
         actions.push(DesktopAction {
             id: action::REPLY,
             label: labels.reply.clone(),
@@ -137,18 +117,12 @@ pub fn message_payload(
         actions,
         timeout_ms,
         urgency,
-        category: if model.agent.is_some() {
-            "im"
-        } else {
-            "im.received"
-        },
+        category: "im.received",
     }
 }
 
 fn message_replace_key(model: &ToastModel) -> String {
-    if model.agent.is_some() {
-        format!("agent:{}", model.id)
-    } else if model.status_change {
+    if model.status_change {
         format!("status:{}", model.id)
     } else {
         format!("conversation:{}", model.conversation_id)
@@ -283,7 +257,6 @@ mod tests {
             queued: false,
             dismissed: false,
             fade: Fade::shown(Instant::now()),
-            agent: None,
             status_change: false,
             urgent,
             org: None,

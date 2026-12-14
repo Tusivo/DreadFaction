@@ -131,14 +131,13 @@ impl ConversationView {
         glyph: &str,
         cx: &mut Context<Self>,
     ) {
-        self.change_reaction(message_id, glyph, false, None, cx);
+        self.change_reaction(message_id, glyph, false, cx);
     }
     pub(super) fn change_reaction(
         &mut self,
         message_id: &str,
         glyph: &str,
         only_add: bool,
-        accepted_proposal: Option<String>,
         cx: &mut Context<Self>,
     ) -> ReactionAttempt {
         let Some(conversation_id) = self.conversation_id() else {
@@ -262,15 +261,7 @@ impl ConversationView {
                 Err(_) => Err("cancelled".to_owned()),
             };
             this.update(cx, |this, cx| {
-                this.finish_reaction(
-                    &conversation_id,
-                    &message_id,
-                    &glyph,
-                    added,
-                    accepted_proposal.as_deref(),
-                    outcome,
-                    cx,
-                )
+                this.finish_reaction(&conversation_id, &message_id, &glyph, added, outcome, cx)
             })
             .ok();
         })
@@ -283,21 +274,11 @@ impl ConversationView {
         message_id: &str,
         glyph: &str,
         added: bool,
-        accepted_proposal: Option<&str>,
         outcome: Result<(), String>,
         cx: &mut Context<Self>,
     ) {
         let wanted = reaction_glyph(glyph);
         let store = self.app.read(cx).store.clone();
-        if let Some(proposal_id) = accepted_proposal.filter(|_| outcome.is_ok()) {
-            crate::agent_api::resolve_reaction_proposal(
-                conversation_id,
-                message_id,
-                proposal_id,
-                mcp::ReactionOutcome::Accepted,
-                cx,
-            );
-        }
         if outcome.is_ok() {
             let my_user_id = self.row_context(cx).my_user_id;
             if let Some(mut record) = store

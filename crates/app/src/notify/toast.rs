@@ -8,7 +8,6 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::agent_toast::agent_toast_content;
 use super::center::NotificationCenter;
 use super::layout::{
     ACTION_BUTTON, AVATAR_GAP, AVATAR_SIZE, PREVIEW_MAX_LINES, PREVIEW_SIZE, SEND_BUTTON,
@@ -508,10 +507,7 @@ impl Render for ToastView {
             return div().size_full().bg(theme::popup()).into_any_element();
         };
         let text = describe(&model, preview_on);
-        let narration = model
-            .agent
-            .as_ref()
-            .map_or_else(|| text.narration(), |agent| agent.title.clone());
+        let narration = text.narration();
         if narration != self.last_title {
             window.set_window_title(&narration);
             self.last_title = narration;
@@ -524,10 +520,6 @@ impl Render for ToastView {
         };
         let hovered = model.hovered;
         let content = match model.reply {
-            _ if model.agent.is_some() => {
-                let agent = model.agent.as_ref().expect("checked above");
-                agent_toast_content(&self.center, id, agent, hovered)
-            }
             ReplyState::Sent | ReplyState::Failed => self.confirmation(&model, cx),
             ReplyState::Open => v_flex()
                 .w_full()

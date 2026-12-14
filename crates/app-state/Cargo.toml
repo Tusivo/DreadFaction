@@ -16,7 +16,6 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 
 [dependencies]
-agents.workspace = true
 app-base.workspace = true
 app-call-model.workspace = true
 app-ui-kit.workspace = true
@@ -26,7 +25,6 @@ chrono.workspace = true
 gpui-kit.workspace = true
 graph.workspace = true
 log = "0.4"
-mcp.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -4,7 +4,6 @@ use teams_core::{ActivitySnapshot, stored_activity_feed};
 
 use super::feed::{Entry, Feed};
 use super::server::feed_of;
-use crate::agent_api;
 use crate::app_state::{AppEvent, AppState};
 use crate::demo;
 
@@ -17,7 +16,6 @@ pub struct ActivityCenter {
     seen_locally_ms: i64,
     feed: Feed,
     _subscription: Subscription,
-    _proposal_observation: Option<Subscription>,
 }
 
 impl ActivityCenter {
@@ -38,8 +36,6 @@ impl ActivityCenter {
         let subscription = cx.subscribe(&app, |this, _, event: &AppEvent, cx| {
             this.on_app_event(event, cx);
         });
-        let proposal_observation =
-            agent_api::handle(cx).map(|api| cx.observe(&api, |this, _, cx| this.on_proposals(cx)));
         let feed = feed_of(&snapshot, seen_locally_ms);
         let center = ActivityCenter {
             app,
@@ -48,7 +44,6 @@ impl ActivityCenter {
             seen_locally_ms,
             feed,
             _subscription: subscription,
-            _proposal_observation: proposal_observation,
         };
         center.request_avatars(cx);
         center
@@ -63,7 +58,6 @@ impl ActivityCenter {
     }
 
     pub fn mark_all_read(&mut self, cx: &mut Context<Self>) {
-        agent_api::mark_all_proposals_seen(cx);
         if self.feed.unread_count() == 0 {
             return;
         }
@@ -134,17 +128,7 @@ impl ActivityCenter {
         let Some(conversation_id) = self.selected_conversation(cx) else {
             return;
         };
-        agent_api::mark_conversation_proposals_seen(&conversation_id, cx);
         self.mark_read_where(|entry| entry.conversation_id == conversation_id, cx);
-    }
-
-    fn on_proposals(&mut self, cx: &mut Context<Self>) {
-        if let Some(conversation_id) = self.selected_conversation(cx)
-            && self.in_foreground(&conversation_id, cx)
-        {
-            agent_api::mark_conversation_proposals_seen(&conversation_id, cx);
-        }
-        cx.notify();
     }
 
     fn selected_conversation(&self, cx: &App) -> Option<String> {

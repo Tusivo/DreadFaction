@@ -51,7 +51,7 @@ use history::step_kind;
 pub use mentions::active_mention;
 use upload::{image_id, image_token};
 
-use super::attachment_tray::{AttachmentTray, LoadedFile, UploadResult};
+use super::attachment_tray::{AttachmentTray, UploadResult};
 use super::draft_style::draft_style;
 use super::emoji_popup::{self, EmojiPopup};
 use super::format_toolbar::FormatButton;
@@ -1300,37 +1300,6 @@ impl Composer {
         }
         self.close_popup();
         self.schedule_draft_save(cx);
-        cx.notify();
-    }
-
-    /// Text and mentions replace the draft; images join the tray, where oversized ones upload as files.
-    pub fn load_proposal(
-        &mut self,
-        text: &str,
-        mentions: &[MentionInput],
-        pictures: Vec<(String, Vec<u8>)>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let draft = Draft::from_markdown(text);
-        self.mention_inputs.clear();
-        let content =
-            self.with_mention_tokens(InputContent::new(draft.text().to_owned()), &draft, mentions);
-        self.load_draft(draft, content, window, cx);
-        self.update_emoji(cx);
-        self.update_mention(cx);
-        self.update_link_preview(cx);
-        for (name, bytes) in pictures {
-            let ids = self.add_pending(std::slice::from_ref(&name), cx);
-            let Some(&id) = ids.first() else {
-                continue;
-            };
-            let loaded = LoadedFile {
-                file_name: Some(name),
-                ..LoadedFile::new(bytes)
-            };
-            self.finish_reading(id, Ok(loaded), window, cx);
-        }
         cx.notify();
     }
 

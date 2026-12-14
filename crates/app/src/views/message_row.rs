@@ -19,12 +19,10 @@ use super::message_appear::{AppearKind, appear};
 use super::profile_card::opens_profile;
 use super::reaction_picker::PickHandler;
 use super::reaction_pills::{ReactionControls, reaction_pills};
-use super::reaction_proposal_pill::{ReactionPill, reaction_pill};
 use super::scheduled_toolbar::{ScheduledMenu, scheduled_toolbar};
 use super::toolbar_placement::{HoverChange, TimelineBounds, placed_toolbar};
 use super::translation_line::{TranslationActions, translation_line};
 use super::widgets::{icon, symbol};
-use crate::agents::{AgentRun, run_chip};
 use crate::card_state::BotIdentity;
 use crate::data::Directory;
 use crate::i18n::tr;
@@ -144,9 +142,7 @@ pub struct RowActions {
     pub pinned: bool,
     pub translation: Option<TranslationActions>,
     pub timeline: TimelineBounds,
-    pub agent_run: Option<AgentRun>,
     pub call: CallActions,
-    pub reaction_proposal: Option<ReactionPill>,
     pub undo_delete: SharedRowAction,
     pub compact: bool,
     pub appear: Option<AppearKind>,
@@ -575,15 +571,9 @@ struct BubbleExtras {
     saved: bool,
     translation: Option<TranslationActions>,
     timeline: TimelineBounds,
-    agent_run: Option<AgentRun>,
-    reaction_proposal: Option<ReactionPill>,
     undo_delete: SharedRowAction,
     compact: bool,
     highlighted: bool,
-}
-
-fn agent_chip(run: Option<AgentRun>) -> Option<Div> {
-    run.map(|run| div().py(px(2.)).child(run_chip(&run, theme::row_hover())))
 }
 
 /// Teams: bold "Important!" / "Urgent!" in capitals above the message text.
@@ -864,8 +854,6 @@ fn others_row(
     cx: &App,
 ) -> Div {
     let translation = extras.translation.take();
-    let agent_run = extras.agent_run.take();
-    let reaction_proposal = extras.reaction_proposal.take();
     let first = !row.series.has_prev;
     let author = bot.map_or_else(|| row.author.clone(), |bot| bot.name.clone());
     let profile_user = row.sender_id.as_deref().filter(|_| bot.is_none());
@@ -897,8 +885,6 @@ fn others_row(
         );
     }
     column = column.child(bubble(row, index, false, directory, extras, cx));
-    column = column.children(agent_chip(agent_run));
-    column = column.children(reaction_proposal.map(|pill| reaction_pill(pill, &row.key)));
     column = column.children(translation_line(row, index, translation.as_ref()));
     if let Some(note) = delivery_note(row, delivery, index) {
         column = column.child(note);
@@ -950,8 +936,6 @@ fn own_row(
     cx: &App,
 ) -> Div {
     let translation = extras.translation.take();
-    let agent_run = extras.agent_run.take();
-    let reaction_proposal = extras.reaction_proposal.take();
     let mut column = v_flex().w_full().items_end().gap(px(2.));
     column = column.child(
         h_flex().w_full().justify_end().child(
@@ -968,8 +952,6 @@ fn own_row(
                 .child(bubble(row, index, true, directory, extras, cx)),
         ),
     );
-    column = column.children(agent_chip(agent_run));
-    column = column.children(reaction_proposal.map(|pill| reaction_pill(pill, &row.key)));
     column = column.children(translation_line(row, index, translation.as_ref()));
     if let Some(note) = delivery_note(row, delivery, index) {
         column = column.child(note);
@@ -1017,10 +999,8 @@ pub fn render_message_row(
         saved,
         translation,
         timeline,
-        agent_run,
         call: _,
         pinned: _,
-        reaction_proposal,
         undo_delete,
         compact,
         appear: appear_kind,
@@ -1036,8 +1016,6 @@ pub fn render_message_row(
         saved,
         translation,
         timeline,
-        agent_run,
-        reaction_proposal,
         undo_delete,
         compact,
         highlighted,

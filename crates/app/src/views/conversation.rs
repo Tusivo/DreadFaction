@@ -41,7 +41,6 @@ mod jump;
 mod notes_space;
 mod open;
 mod pins;
-mod proposal;
 mod reactions;
 mod recap;
 mod receipt_fade;
@@ -57,7 +56,7 @@ use super::channel_tabs::ChannelPane;
 use super::composer::{Composer, ComposerEvent, Outgoing};
 use super::find_panel::{FIND_PANEL_WIDTH, FindPanel};
 use super::group_name::GroupNameSlot;
-use super::message_actions::{Action, DelegateEntry, MessageMenu};
+use super::message_actions::{Action, MessageMenu};
 use super::message_context_menu::OpenContextMenu;
 use super::message_row::{
     AVATAR_GAP, AVATAR_SIZE, RightPress, render_message_row, render_skeleton_row,
@@ -70,7 +69,6 @@ use super::scroll_edge::edge_divider;
 use super::text_viewer::open_text_viewer;
 use super::toolbar_placement::{TimelineBounds, record_bounds};
 use super::widgets::{icon, symbol};
-use crate::agents::{AgentRun, StartRequest};
 use crate::app_state::{AppEvent, AppState, Selection, selection_title};
 use crate::backend::Engine;
 use crate::card_state::CardScope;
@@ -87,7 +85,6 @@ use crate::rows::{
     message_text, placeholder_rows, thread_list_rows, thread_rows,
 };
 use crate::runtime;
-use crate::scheduled_rows::SCHEDULED_KEY_PREFIX;
 use crate::sidebar_model::Face;
 use crate::theme;
 use crate::translation::TranslationLine;
@@ -96,7 +93,6 @@ use crate::video_player;
 use app_ui_kit::layout::{COMFY_RUNWAY_WIDTH, ISLAND_GAP};
 use detached::DetachedWindow;
 use feed::{FeedStash, subject_input};
-use mcp::ReactionProposal;
 use render_env::RenderEnv;
 use shared::SharedState;
 
@@ -320,9 +316,6 @@ pub struct ConversationView {
     shared: SharedState,
     demo_library: DemoLibrary,
     new_folder_input: Option<Entity<InputState>>,
-    agent_layouts: HashMap<String, (usize, bool)>,
-    agent_runs: Rc<RefCell<HashMap<String, AgentRun>>>,
-    reaction_proposals: Rc<RefCell<HashMap<String, ReactionProposal>>>,
     right_press: RightPress,
     receipt_fade: receipt_fade::ReceiptFade,
     appear_tracker: appear_tracker::AppearTracker,
@@ -839,7 +832,7 @@ impl ConversationView {
         let recent = cx.new(|cx| emoji::Recent::load(&app.read(cx).store));
         let picker = cx.new(|cx| ReactionPicker::new(app.clone(), recent.clone(), window, cx));
         let draft = cx.new(|cx| NewChatDraft::new(app.clone(), window, cx));
-        let mut subscriptions = vec![
+        let subscriptions = vec![
             cx.subscribe_in(&app, window, Self::on_app_event),
             cx.subscribe_in(&composer, window, Self::on_composer_event),
             cx.subscribe_in(&draft, window, Self::on_draft_event),
@@ -858,12 +851,6 @@ impl ConversationView {
                 }
             }),
         ];
-        if let Some(runs) = crate::agents::runs_handle(cx) {
-            subscriptions.push(cx.observe(&runs, |this, _, cx| this.sync_agent_chips(cx)));
-        }
-        if let Some(api) = crate::agent_api::handle(cx) {
-            subscriptions.push(cx.observe(&api, |this, _, cx| this.sync_reaction_pills(cx)));
-        }
         let typing_measure = Rc::new(TypingMeasure::default());
         let typing_pulse = cx.new({
             let typing_measure = typing_measure.clone();
@@ -945,9 +932,6 @@ impl ConversationView {
             shared: SharedState::default(),
             demo_library: DemoLibrary::default(),
             new_folder_input: None,
-            agent_layouts: HashMap::new(),
-            agent_runs: Rc::new(RefCell::new(HashMap::new())),
-            reaction_proposals: Rc::new(RefCell::new(HashMap::new())),
             right_press: RightPress::default(),
             receipt_fade: receipt_fade::ReceiptFade::default(),
             appear_tracker: appear_tracker::AppearTracker::default(),
@@ -1120,7 +1104,6 @@ impl ConversationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.report_composer_activity(event, cx);
         match event {
             ComposerEvent::Submit(outgoing) => self.submit_main((**outgoing).clone(), window, cx),
             ComposerEvent::Schedule { outgoing, send_at } => {
@@ -1412,104 +1395,6 @@ impl ConversationView {
         });
     }
 
-    fn delegate_entries(&self, key: &str, cx: &App) -> (Vec<DelegateEntry>, Option<Action>) {
-        let (Some(conversation_id), Some(runs)) =
-            (self.conversation_id(), crate::agents::runs_handle(cx))
-        else {
-            return (Vec::new(), None);
-        };
-        if key.starts_with(PENDING_KEY_PREFIX) || key.starts_with(SCHEDULED_KEY_PREFIX) {
-            return (Vec::new(), None);
-        }
-        let settings = runs.read(cx).settings();
-        let entries: Vec<DelegateEntry> = settings
-            .actions
-            .iter()
-            .map(|action| {
-                let request = StartRequest {
-                    action_id: action.id.clone(),
-                    conversation_id: conversation_id.clone(),
-                    message_id: key.to_owned(),
-                };
-                let agent_name = settings
-                    .agents
-                    .iter()
-                    .find(|agent| agent.id == action.agent_id)
-                    .map(|agent| agent.name.clone())
-                    .unwrap_or_default();
-                DelegateEntry {
-                    label: action.label.clone(),
-                    agent_name,
-                    action: Rc::new(move |_, cx| crate::agents::delegate(request.clone(), cx)),
-                }
-            })
-            .collect();
-        let manage_agents = (!entries.is_empty()).then(|| {
-            Rc::new(|_: &mut Window, cx: &mut App| crate::agents::open_settings(cx)) as Action
-        });
-        (entries, manage_agents)
-    }
-
-    fn refresh_agent_runs(&mut self, cx: &App) -> (bool, HashSet<String>) {
-        let Some(conversation_id) = self.conversation_id() else {
-            return (false, HashSet::new());
-        };
-        let Some(runs) = crate::agents::runs_handle(cx) else {
-            return (false, HashSet::new());
-        };
-        let mut snapshot: HashMap<String, AgentRun> = HashMap::new();
-        for run in runs.read(cx).for_conversation(&conversation_id) {
-            snapshot.insert(run.message_id.clone(), run.clone());
-        }
-        let layouts: HashMap<String, (usize, bool)> = snapshot
-            .iter()
-            .map(|(key, run)| (key.clone(), run.layout_key()))
-            .collect();
-        let layout_changed: HashSet<String> = layouts
-            .iter()
-            .filter(|(key, layout)| self.agent_layouts.get(*key) != Some(layout))
-            .map(|(key, _)| key.clone())
-            .chain(
-                self.agent_layouts
-                    .keys()
-                    .filter(|key| !layouts.contains_key(*key))
-                    .cloned(),
-            )
-            .collect();
-        self.agent_layouts = layouts;
-        let snapshot_changed = *self.agent_runs.borrow() != snapshot;
-        *self.agent_runs.borrow_mut() = snapshot;
-        (snapshot_changed, layout_changed)
-    }
-
-    fn sync_agent_chips(&mut self, cx: &mut Context<Self>) {
-        let (snapshot_changed, changed) = self.refresh_agent_runs(cx);
-        let any_running = self.agent_runs.borrow().values().any(AgentRun::is_running);
-        self.remeasure_rows_of(&changed, cx);
-        if snapshot_changed || any_running {
-            cx.notify();
-        }
-    }
-
-    fn remeasure_rows_of(&mut self, keys: &HashSet<String>, cx: &mut Context<Self>) {
-        if keys.is_empty() {
-            return;
-        }
-        let indices: Vec<usize> = self
-            .rows
-            .borrow()
-            .iter()
-            .enumerate()
-            .filter(|(_, row)| row.messages().any(|message| keys.contains(&message.key)))
-            .map(|(index, _)| index)
-            .collect();
-        self.scroller.update(cx, |scroller, cx| {
-            for index in indices {
-                scroller.remeasure_items(index..index + 1, cx);
-            }
-        });
-    }
-
     fn message_menu(
         &self,
         message: &MessageRow,
@@ -1587,7 +1472,6 @@ impl ConversationView {
                     .message_record(channel_id, key)
                     .is_some_and(|record| record.reply_to_id.is_none())
             });
-        let (delegate, manage_agents) = self.delegate_entries(key, cx);
         let post_followed = self.post_follow(key, cx);
         MessageMenu {
             key: key.to_owned(),
@@ -1616,8 +1500,6 @@ impl ConversationView {
             mark_unread: (in_chat && !own)
                 .then(|| action(|this, key, _, cx| this.mark_unread_from(key, cx))),
             refresh_card,
-            delegate,
-            manage_agents,
             pin,
             hover,
             picker: self.picker.clone(),
@@ -1785,8 +1667,6 @@ impl Render for ConversationView {
             drafting,
             reply_editor: self.reply_root.clone().zip(self.reply_composer.clone()),
             timeline: self.timeline_bounds.clone(),
-            agent_runs: self.agent_runs.clone(),
-            reaction_proposals: self.reaction_proposals.clone(),
             forward_selection: forward_selection.clone(),
             right_press: self.right_press.clone(),
             appearing: self.appear_tracker.entering(Instant::now()),
@@ -2071,18 +1951,13 @@ impl Render for ConversationView {
                     Some(snapshot) => {
                         column.child(runway(self.render_forward_footer(snapshot, cx), comfy))
                     }
-                    None => {
-                        column.child(runway(
-                            v_flex()
-                                .w_full()
-                                .children(self.render_absence_notice(cx))
-                                .children(self.render_proposal_card(cx).map(|card| {
-                                    div().w_full().pb(px(COMPOSER_TOP_GAP)).child(card)
-                                }))
-                                .child(self.composer.clone()),
-                            comfy,
-                        ))
-                    }
+                    None => column.child(runway(
+                        v_flex()
+                            .w_full()
+                            .children(self.render_absence_notice(cx))
+                            .child(self.composer.clone()),
+                        comfy,
+                    )),
                 },
             )
             .child(self.render_drop_overlay(cx));

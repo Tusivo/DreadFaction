@@ -8,7 +8,6 @@ mod devices;
 mod dialog;
 mod general;
 mod help;
-mod mcp;
 mod nav;
 mod notifications;
 mod regional;
@@ -19,4 +18,5 @@ pub use dialog::metrics;
 pub use dialog::{SettingsDialog, SettingsDialogEvent};
 #[cfg(test)]
 pub use nav::{item_selector, label, label_selector};
-pub(crate) use rows::{select_selector, switch};
+#[cfg(test)]
+pub(crate) use rows::select_selector;

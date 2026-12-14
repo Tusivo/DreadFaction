@@ -102,16 +102,6 @@ pub fn classify(
     }
 }
 
-pub fn inline_image(name: String, bytes: Vec<u8>) -> Option<InlineImage> {
-    let format = sniff_inline_format(&bytes)?;
-    let dimensions = image_dimensions(format, &bytes);
-    Some(InlineImage {
-        name,
-        image: Arc::new(Image::from_bytes(format.image_format(), bytes)),
-        dimensions,
-    })
-}
-
 pub fn limit_notice(dropped: usize) -> String {
     let files = if dropped == 1 {
         "1 file was".to_owned()

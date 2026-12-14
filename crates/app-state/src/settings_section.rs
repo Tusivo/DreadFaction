@@ -11,8 +11,6 @@ pub enum SettingsSection {
     Calls,
     Calendar,
     Devices,
-    Agents,
-    Mcp,
     Help,
     About,
 }

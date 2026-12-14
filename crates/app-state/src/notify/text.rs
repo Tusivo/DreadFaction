@@ -109,7 +109,6 @@ mod tests {
             queued: false,
             dismissed: false,
             fade: Fade::shown(Instant::now()),
-            agent: None,
             status_change: false,
             urgent: false,
             org: None,

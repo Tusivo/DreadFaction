@@ -1710,7 +1710,6 @@ impl AppState {
             }
             BackendEvent::IncomingImages(images) => self.prefetch_images(images.into_iter(), cx),
             BackendEvent::Engine(engine) => {
-                crate::agent_api::engine_ready(engine.clone(), cx);
                 self.engine = Some(engine);
                 self.run_pending_calendar_load(cx);
                 self.load_work_hours(cx);

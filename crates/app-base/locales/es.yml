@@ -43,8 +43,6 @@ settings:
     calls: Llamadas
     calendar: Calendario
     devices: Dispositivos
-    agents: Agentes
-    mcp: MCP
     help: Ayuda
     about: Acerca de
   help:
@@ -216,13 +214,11 @@ rail:
   teams: Teams
   calendar: Calendario
   calls: Llamadas
-  agents: Agentes
   shortcut_activity: Abrir Actividad
   shortcut_chats: Mostrar chats
   shortcut_channels: Mostrar canales
   shortcut_calendar: Abrir Calendario
   shortcut_calls: Mostrar llamadas
-  shortcut_agents: Abrir Agentes
 app_menu:
   about: "Acerca de %{app}"
   settings: Configuración…
@@ -572,47 +568,6 @@ calendar:
     m10: Octubre
     m11: Noviembre
     m12: Diciembre
-agents:
-  start:
-    new_session: Nueva sesión
-    recent_sessions: Sesiones recientes
-    other_sessions: Otras sesiones
-    recent: Recientes
-    browse: Examinar...
-    session: Sesión
-    working_dir: Directorio de trabajo
-    message_to_session: Mensaje para la sesión
-    extra_instructions: Instrucciones adicionales (opcional)
-    show_prompt: Mostrar la instrucción
-    send: Enviar
-    allow_and_start: Permitir e iniciar
-    start: Iniciar
-    message_placeholder: Escribe el mensaje que se enviará
-    chat_invisible: Los agentes aún no pueden ver este chat.
-    extra_placeholder: "p. ej., solo el backend, abrir un PR al terminar"
-    action_default: valor predeterminado de la acción
-    from_session: de la sesión
-    other_distro: Esa carpeta está en otra distribución de WSL que el agente
-  panel:
-    empty: Aún no hay ejecuciones de agentes. Pasa el cursor sobre un mensaje y haz clic en el botón del robot.
-    running: En curso
-    show: Mostrar
-  settings:
-    note: Los agentes reciben el mensaje, quién lo envió y hasta 20 mensajes anteriores. No se envía nada a Teams sin ti.
-    on_this_computer: EN ESTE EQUIPO
-    scan_again: Volver a buscar
-    no_cli_found: No hay ninguna CLI de Claude, Copilot, Codex, Cursor o Antigravity esperando para añadirse.
-    agents_header: AGENTES
-    actions_header: ACCIONES, EN ESTE ORDEN EN EL MENÚ
-    write_with: Escribir con
-    rewrite_hint: Reescribe en el redactor y en el recuadro del asistente del chat. Microsoft Copilot necesita la licencia.
-    answer_with: "Responder con %{name}"
-    new_action: Nueva acción
-    custom_agent: Agente personalizado
-    unknown_agent: Agente desconocido
-  toast:
-    open_chat: Abrir chat
-    review: Revisar
 auth:
   sign_in: Iniciar sesión
   splash:
@@ -662,7 +617,6 @@ sidebar:
   pinned: Anclados
   quick_views: Vistas rápidas
   teams: Teams
-  proposal_from: "Propuesta de %{agent}"
   show_message_previews: Mostrar vistas previas de los mensajes
   mark_all_read: Marcar todo como leído
   collapse_all: Contraer todas las secciones

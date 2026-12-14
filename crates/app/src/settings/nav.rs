@@ -18,7 +18,6 @@ pub const TEAMS_GROUP: [SettingsSection; 7] = [
     SettingsSection::Calendar,
     SettingsSection::Devices,
 ];
-pub const APP_GROUP: [SettingsSection; 2] = [SettingsSection::Agents, SettingsSection::Mcp];
 const ITEM_MIN_HEIGHT: f32 = 32.;
 const ITEM_PADDING_Y: f32 = 6.;
 const ITEM_LINE_HEIGHT: f32 = 20.;
@@ -95,11 +94,6 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
             "Make a test call".to_owned(),
             "Save a test report after each call".to_owned(),
         ],
-        SettingsSection::Agents => vec!["Claude".to_owned(), "Agent runs".to_owned()],
-        SettingsSection::Mcp => vec![
-            "Model Context Protocol".to_owned(),
-            "Conversation access".to_owned(),
-        ],
         SettingsSection::Help => vec![
             tr("settings.help.create_bundle"),
             tr("settings.help.open_issue"),
@@ -119,12 +113,10 @@ pub fn matches(section: SettingsSection, query: &str) -> bool {
             .any(|text| text.to_lowercase().contains(&query))
 }
 
-pub fn first_match(query: &str, agents_available: bool) -> Option<SettingsSection> {
+pub fn first_match(query: &str) -> Option<SettingsSection> {
     TEAMS_GROUP
         .into_iter()
-        .chain(APP_GROUP)
         .chain([SettingsSection::Help, SettingsSection::About])
-        .filter(|section| agents_available || *section != SettingsSection::Agents)
         .find(|section| matches(*section, query))
 }
 
@@ -137,8 +129,6 @@ pub fn label(section: SettingsSection) -> String {
         SettingsSection::Calls => tr("settings.nav.calls"),
         SettingsSection::Calendar => tr("settings.nav.calendar"),
         SettingsSection::Devices => tr("settings.nav.devices"),
-        SettingsSection::Agents => tr("settings.nav.agents"),
-        SettingsSection::Mcp => tr("settings.nav.mcp"),
         SettingsSection::Help => tr("settings.nav.help"),
         SettingsSection::About => tr("settings.nav.about"),
     }
@@ -153,8 +143,6 @@ fn icon_name(section: SettingsSection) -> IconName {
         SettingsSection::Calls => IconName::Phone,
         SettingsSection::Calendar => IconName::Calendar,
         SettingsSection::Devices => IconName::Headphones,
-        SettingsSection::Agents => IconName::Bot,
-        SettingsSection::Mcp => IconName::Plug,
         SettingsSection::Help => IconName::BookOpen,
         SettingsSection::About => IconName::Info,
     }
@@ -177,8 +165,6 @@ fn element_id(section: SettingsSection) -> &'static str {
         SettingsSection::Calls => "settings-nav-calls",
         SettingsSection::Calendar => "settings-nav-calendar",
         SettingsSection::Devices => "settings-nav-devices",
-        SettingsSection::Agents => "settings-nav-agents",
-        SettingsSection::Mcp => "settings-nav-mcp",
         SettingsSection::Help => "settings-nav-help",
         SettingsSection::About => "settings-nav-about",
     }
@@ -196,7 +182,6 @@ pub struct NavSearch<'a> {
 
 pub fn render_nav(
     active: SettingsSection,
-    agents_available: bool,
     layout: NavLayout,
     search: NavSearch<'_>,
     on_select: impl Fn(SettingsSection, &mut Window, &mut App) + Clone + 'static,
@@ -208,15 +193,9 @@ pub fn render_nav(
         .filter(|section| matches(*section, query))
         .map(item)
         .collect();
-    let rusty: Vec<Stateful<Div>> = APP_GROUP
-        .into_iter()
-        .filter(|section| agents_available || *section != SettingsSection::Agents)
-        .filter(|section| matches(*section, query))
-        .map(item)
-        .collect();
     let help_shown = matches(SettingsSection::Help, query);
     let about_shown = matches(SettingsSection::About, query);
-    let nothing_found = teams.is_empty() && rusty.is_empty() && !help_shown && !about_shown;
+    let nothing_found = teams.is_empty() && !help_shown && !about_shown;
     let group = |items: Vec<Stateful<Div>>| {
         v_flex()
             .w_full()
@@ -270,30 +249,6 @@ pub fn render_nav(
                             .text_color(theme::text_muted())
                             .child(tr("settings.search.no_results")),
                     )
-                })
-                .when(!rusty.is_empty(), |groups| {
-                    groups
-                        .child(
-                            // No debug_selector: scroll content bounds are unclipped, so a
-                            // tagged divider under settings/nav false-overlaps sticky About.
-                            div()
-                                .w_full()
-                                .h(px(1.))
-                                .flex_none()
-                                .mt(px(10.))
-                                .bg(theme::border_strong()),
-                        )
-                        .child(
-                            div()
-                                .px(px(2. * NAV_PADDING_X))
-                                .pt(px(12.))
-                                .pb(px(6.))
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(theme::text_muted())
-                                .child("DREADFACTION"),
-                        )
-                        .child(group(rusty))
                 }),
         )
         .when(help_shown || about_shown, |nav| {
@@ -383,9 +338,9 @@ mod tests {
         assert!(matches(SettingsSection::Calendar, "full view"));
         assert!(!matches(SettingsSection::Appearance, "receipts"));
         assert!(matches(SettingsSection::Appearance, "  "));
-        assert_eq!(first_match("noise", true), Some(SettingsSection::Devices));
-        assert_eq!(first_match("claude", false), None);
-        assert_eq!(first_match("xyz", true), None);
+        assert_eq!(first_match("noise"), Some(SettingsSection::Devices));
+        assert_eq!(first_match("claude"), None);
+        assert_eq!(first_match("xyz"), None);
     }
 
     fn search_term_keys(section: SettingsSection) -> &'static [&'static str] {
