@@ -156,17 +156,18 @@ impl AppState {
         self.calendar_changed(cx);
     }
 
-    pub fn toggle_calendar_group_expanded(&mut self, group: &str, cx: &mut Context<Self>) {
-        if let Some(index) = self
-            .calendar_expanded_groups
-            .iter()
-            .position(|existing| existing == group)
-        {
-            self.calendar_expanded_groups.remove(index);
-        } else {
-            self.calendar_expanded_groups.push(group.to_owned());
-        }
-        self.calendar_changed(cx);
+    pub fn calendar_accounts(&self) -> store::CalendarAccounts {
+        store::load_calendar_accounts(&self.store)
+    }
+
+    pub fn toggle_outlook_calendar_selected(&mut self, cx: &mut Context<Self>) {
+        let mut accounts = store::load_calendar_accounts(&self.store);
+        accounts.outlook_selected = !accounts.outlook_selected;
+        let _ = store::save_calendar_accounts(&self.store, &accounts);
+        self.refresh_calendar(cx);
+        self.forget_calendar_cache();
+        self.load_calendar_week(cx);
+        self.changed(cx);
     }
 
     pub fn request_calendar_scroll_to_now(&mut self, cx: &mut Context<Self>) {
@@ -262,7 +263,6 @@ impl AppState {
         let receiver = crate::runtime::spawn(async move {
             let started = Instant::now();
             let accounts = store::load_calendar_accounts(&store);
-            let mut fetched_accounts = accounts.clone();
             let mut combined = Vec::new();
             let mut failures = Vec::new();
             let mut outlook_count = None;
@@ -282,89 +282,15 @@ impl AppState {
                     }),
                 }
             }
-            let mut google_count = None;
-            if accounts.has_google() {
-                match crate::google_calendar_sync::fetch_google_events(
-                    &store,
-                    &mut fetched_accounts,
-                    from,
-                    to,
-                )
-                .await
-                {
-                    Ok((events, account_errors)) => {
-                        // Keep only refreshed tokens: a toggle made meanwhile must survive.
-                        let _ = store::merge_google_tokens(&store, &fetched_accounts);
-                        google_count = Some(events.len());
-                        combined.extend(events);
-                        for message in account_errors {
-                            failures.push(CalendarLoadFailure {
-                                source: CalendarSource::Google,
-                                sign_in: crate::google_calendar_sync::needs_sign_in(&message),
-                                message,
-                            });
-                        }
-                    }
-                    Err(error) => failures.push(CalendarLoadFailure {
-                        source: CalendarSource::Google,
-                        sign_in: crate::google_calendar_sync::needs_sign_in(&error),
-                        message: error,
-                    }),
-                }
-            }
-            let mut caldav_count = None;
-            if accounts.has_caldav() {
-                match crate::caldav_sync::fetch_caldav_events(&mut fetched_accounts, from, to).await
-                {
-                    Ok((events, partial)) => {
-                        let _ = store::merge_caldav_metadata(&store, &fetched_accounts);
-                        caldav_count = Some(events.len());
-                        combined.extend(events);
-                        for message in partial {
-                            failures.push(CalendarLoadFailure {
-                                source: CalendarSource::CalDav,
-                                message,
-                                sign_in: false,
-                            });
-                        }
-                    }
-                    Err(error) => failures.push(CalendarLoadFailure {
-                        source: CalendarSource::CalDav,
-                        message: error,
-                        sign_in: false,
-                    }),
-                }
-            }
-            if accounts.has_ics() {
-                match crate::ics_sync::fetch_ics_events(&accounts, from, to).await {
-                    Ok((events, partial)) => {
-                        combined.extend(events);
-                        for message in partial {
-                            failures.push(CalendarLoadFailure {
-                                source: CalendarSource::Ics,
-                                message,
-                                sign_in: false,
-                            });
-                        }
-                    }
-                    Err(error) => failures.push(CalendarLoadFailure {
-                        source: CalendarSource::Ics,
-                        message: error,
-                        sign_in: false,
-                    }),
-                }
-            }
             crate::diagnostics::record(load_summary(
                 from,
                 to,
                 outlook_count,
-                google_count,
-                caldav_count,
                 started.elapsed().as_millis(),
                 &failures,
             ));
-            let home = home_calendar(&accounts);
-            (chatsvc::merge_calendar_events(combined, home), failures)
+            combined.sort_by_key(|event| (event.start, event.end));
+            (combined, failures)
         });
         cx.spawn(async move |this, cx| {
             let loaded = receiver.await.unwrap_or_else(|_| {
@@ -512,19 +438,15 @@ pub(crate) fn load_summary(
     from: chrono::DateTime<chrono::Utc>,
     to: chrono::DateTime<chrono::Utc>,
     outlook: Option<usize>,
-    google: Option<usize>,
-    caldav: Option<usize>,
     elapsed_ms: u128,
     failures: &[CalendarLoadFailure],
 ) -> String {
     let count = |value: Option<usize>| value.map_or_else(|| "-".to_owned(), |n| n.to_string());
     let mut line = format!(
-        "calendar grid: {}..{} outlook={} google={} caldav={} in {elapsed_ms} ms",
+        "calendar grid: {}..{} outlook={} in {elapsed_ms} ms",
         from.format("%Y-%m-%dT%H:%MZ"),
         to.format("%Y-%m-%dT%H:%MZ"),
         count(outlook),
-        count(google),
-        count(caldav),
     );
     for failure in failures {
         line.push_str(&format!(
@@ -534,20 +456,6 @@ pub(crate) fn load_summary(
         ));
     }
     line
-}
-
-fn home_calendar(accounts: &store::CalendarAccounts) -> Option<chatsvc::HomeCalendar<'_>> {
-    use store::CalendarProvider;
-    let source = match accounts.home.provider {
-        CalendarProvider::Outlook => CalendarSource::Outlook,
-        CalendarProvider::Google => CalendarSource::Google,
-        CalendarProvider::CalDav => CalendarSource::CalDav,
-    };
-    Some(chatsvc::HomeCalendar {
-        source,
-        account_id: accounts.home.account_id.as_str(),
-        calendar_id: accounts.home.calendar_id.as_str(),
-    })
 }
 
 fn retain_peek_details(previous: &[CalendarEvent], events: &mut [CalendarEvent]) {
@@ -966,8 +874,8 @@ mod tests {
             sign_in: false,
         }];
         assert_eq!(
-            load_summary(from, to, Some(3), None, None, 412, &failures),
-            "calendar grid: 2026-11-15T23:00Z..2026-11-20T23:00Z outlook=3 google=- caldav=- in 412 ms; \
+            load_summary(from, to, Some(3), 412, &failures),
+            "calendar grid: 2026-11-15T23:00Z..2026-11-20T23:00Z outlook=3 in 412 ms; \
              Google failed: client_secret is missing"
         );
     }

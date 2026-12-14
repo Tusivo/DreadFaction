@@ -42,7 +42,6 @@ settings:
     chats: Chats en kanalen
     calls: Gesprekken
     calendar: Agenda
-    calendar_accounts: Agenda-accounts
     devices: Apparaten
     agents: Agents
     mcp: MCP
@@ -98,64 +97,17 @@ settings:
     section_google: GOOGLE
     section_caldav: CALDAV
     section_ics: ICS-ABONNEMENTEN
-    section_home: THUISAGENDA
-    section_write: OOK SCHRIJVEN NAAR
-    google_title: Google Agenda
-    google_client_status_title: OAuth-client
     google_client_status_own: Je eigen client
-    google_client_status_builtin: Ingebouwde client, of TEAMS_GOOGLE_CLIENT_ID indien ingesteld
-    google_client_status_missing: Nog geen client. Sla er hier een op, of gebruik een versie die er een bevat.
-    google_client_id: Client-ID
-    google_client_secret: Clientgeheim
-    google_client_secret_kept: Er is een geheim opgeslagen. Laat dit leeg om het te behouden.
-    google_client_save: Opslaan
-    google_client_reset: Ingebouwde client gebruiken
-    google_client_saved: Opgeslagen. Google verbinden gebruikt deze client.
-    google_client_saved_reconnect: Opgeslagen. Verbind Google opnieuw. Bestaande tokens horen bij de vorige client.
-    google_client_cleared: Gewist. Verbinden gebruikt weer de ingebouwde client.
-    google_client_cleared_reconnect: Gewist. Verbind Google opnieuw. Bestaande tokens horen bij de vorige client.
-    google_client_secret_required: Voer het clientgeheim in. Een opgeslagen geheim mag leeg blijven.
-    google_client_save_failed: De Google-client kon niet worden opgeslagen.
-    google_client_guide_1: "1. Open https://console.cloud.google.com/ en kies een project."
-    google_client_guide_2: "2. Schakel de Google Calendar API in."
-    google_client_guide_3: "3. Google Auth Platform (OAuth-toestemmingsscherm): External. Voeg de scopes calendar en userinfo.email toe. Voeg onder Audience je Google-account toe als testgebruiker, of publiceer de app."
-    google_client_guide_4: "4. Clients en daarna Create client (oudere consoles: Credentials, OAuth client ID), toepassingstype Desktop. Stel geen redirect-URI in. De app gebruikt http://127.0.0.1 op een vrije poort."
     google_client_guide_5: "5. Plak hier de client-ID en het clientgeheim, sla op en kies Google verbinden."
-    caldav_title: CalDAV-agenda
-    caldav_url: Server-URL
-    caldav_username: Gebruikersnaam
-    caldav_password: App-wachtwoord
-    caldav_connect: CalDAV verbinden
-    caldav_hint: Gebruik een app-wachtwoord. Sjablonen vullen een gebruikelijke URL in voor Nextcloud, Fastmail of iCloud.
-    caldav_template_nextcloud: Nextcloud
-    caldav_template_fastmail: Fastmail
-    caldav_template_icloud: iCloud
-    caldav_connected: CalDAV-account verbonden
-    caldav_connect_failed: Verbinden met CalDAV is mislukt
-    caldav_readonly: Alleen-lezen
-    ics_title: ICS-abonnement
-    ics_url: ICS-URL
-    ics_name: Weergavenaam
-    ics_connect: Abonnement toevoegen
-    ics_hint: Alleen-lezen. Voor feestdagen of gedeelde agendakoppelingen (inclusief Proton-deellinks).
-    ics_connected: ICS-abonnement toegevoegd
-    ics_connect_failed: ICS-abonnement is mislukt
     connect_button: Google verbinden
-    connect_hint: Opent een browser om aan te melden. Als Google zegt dat de app niet is geverifieerd, kies je Geavanceerd en daarna doorgaan.
     finish_in_browser: Rond het aanmelden af in je browser.
     open_browser_again: Browser opnieuw openen
     copy_link: Koppeling kopiëren
-    connected_detail: Verbonden accounts staan hieronder. Verbinding verbreken verwijdert de tokens van dit apparaat.
-    google_account: Google-account
-    disconnect: Verbinding verbreken
     primary: Primaire agenda
     show_in_grid: Tonen in het agendaraster
     also_write_to: "Nieuwe vergaderingen ook naar %{name} schrijven"
-    outlook_mailbox: Outlook (Microsoft-postvak)
     dual_write_when_google_home: Ook schrijven als thuis niet Outlook is
-    outlook_home_detail: Standaard als er geen andere thuisagenda is gekozen
     no_extra_targets: Geen extra schrijfdoelen
-    connect_then_dual_write: Verbind een ander account en schakel daarna dubbel schrijven in bij een agenda hierboven.
     section_view: WEERGAVE
     default_view: Standaardweergave
     default_view_detail: De weergave waarin de agenda opent
@@ -173,12 +125,9 @@ settings:
     weekend_next: Volgende week tonen
     weekend_this: Deze week tonen
     work_hours_not_saved: De werktijden zijn niet in je postvak opgeslagen.
-    connect_in_settings: Verbind Google in Instellingen › Agenda
-    google_label: Google
     not_in_build: Google Agenda zit niet in deze versie.
     sign_in_start_failed: Google-aanmelding kon niet worden gestart.
     sign_in_cancelled: Google-aanmelding is geannuleerd.
-    connected: "Google Agenda verbonden (%{email})."
     picker_connect_hint: Verbind Google in Instellingen › Agenda
   general:
     auto_start: "DreadFaction automatisch starten"
@@ -590,7 +539,6 @@ calendar:
     chat_with_participants: Chatten met deelnemers
     previous_month_short: Vorige maand
     next_month_short: Volgende maand
-    add_calendar: Agenda toevoegen
     my_calendars: "Mijn agenda's"
     show_all: Alles tonen
     show_fewer: Minder tonen

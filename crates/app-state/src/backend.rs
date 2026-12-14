@@ -837,7 +837,6 @@ async fn calendar_loop(session: Session, store: Arc<Store>, events: EventSender)
         last_fetch = Some(tokio::time::Instant::now());
         let (start, end) = fetch_window(Utc::now(), Local::now().offset().fix());
         let accounts = store::load_calendar_accounts(&store);
-        let mut fetched_accounts = accounts.clone();
         let mut combined = Vec::new();
         let mut outlook_failed = false;
         if accounts.outlook_selected {
@@ -852,48 +851,11 @@ async fn calendar_loop(session: Session, store: Arc<Store>, events: EventSender)
                 }
             }
         }
-        match crate::google_calendar_sync::fetch_google_events(
-            &store,
-            &mut fetched_accounts,
-            start,
-            end,
-        )
-        .await
-        {
-            Ok((google_events, account_errors)) => {
-                // Only refreshed tokens: a calendar toggle made during the fetch stays.
-                let _ = store::merge_google_tokens(&store, &fetched_accounts);
-                combined.extend(google_events);
-                for message in account_errors {
-                    crate::diagnostics::record(format!(
-                        "calls: google account not loaded: {}",
-                        shorten(&message)
-                    ));
-                }
-            }
-            Err(error) => crate::diagnostics::record(format!(
-                "calls: google calendar not loaded: {}",
-                shorten(&error)
-            )),
-        }
-        if combined.is_empty() && outlook_failed && !accounts.has_google() {
+        if combined.is_empty() && outlook_failed {
             continue;
         }
-        let home = {
-            use store::CalendarProvider;
-            let source = match accounts.home.provider {
-                CalendarProvider::Outlook => chatsvc::CalendarSource::Outlook,
-                CalendarProvider::Google => chatsvc::CalendarSource::Google,
-                CalendarProvider::CalDav => chatsvc::CalendarSource::CalDav,
-            };
-            Some(chatsvc::HomeCalendar {
-                source,
-                account_id: accounts.home.account_id.as_str(),
-                calendar_id: accounts.home.calendar_id.as_str(),
-            })
-        };
-        let merged = chatsvc::merge_calendar_events(combined, home);
-        if events.send(BackendEvent::Calendar(merged)).is_err() {
+        combined.sort_by_key(|event| (event.start, event.end));
+        if events.send(BackendEvent::Calendar(combined)).is_err() {
             return;
         }
     }

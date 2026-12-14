@@ -46,8 +46,6 @@ const HANG_UP_POLL: Duration = Duration::from_millis(100);
 /// One budget for all files, so a locked folder cannot hold the start for long.
 const REMOVE_WAIT: Duration = Duration::from_secs(10);
 const REMOVE_POLL: Duration = Duration::from_millis(250);
-/// The OS keyring may wait on an unlock prompt; the start does not wait longer than this.
-const KEYRING_WAIT: Duration = Duration::from_secs(5);
 /// A start that cannot finish the sign-out tries again on the next start, at most this often,
 /// so a file that never goes does not remove every new sign-in after it.
 const MAX_ATTEMPTS: u32 = 3;
@@ -211,7 +209,6 @@ fn remove_account(data_dir: &Path) -> Vec<String> {
                 .collect();
         }
     }
-    remove_caldav_passwords(&account_paths(data_dir));
     // Listed after the caches were read: opening one may have left its journal files.
     let mut targets = account_paths(data_dir);
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -251,39 +248,6 @@ fn cache_suffix(name: &str) -> Option<&str> {
     ((org.is_empty() || org.starts_with('-'))
         && matches!(suffix, "" | "-wal" | "-shm" | "-journal"))
     .then_some(suffix)
-}
-
-/// CalDAV app passwords sit in the OS keyring, outside the files, one per account of every org.
-fn remove_caldav_passwords(targets: &[PathBuf]) {
-    let account_ids: Vec<String> = targets
-        .iter()
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .and_then(cache_suffix)
-                == Some("")
-        })
-        .filter_map(|path| store::Store::open(path).ok())
-        .flat_map(|store| store::load_calendar_accounts(&store).caldav_accounts)
-        .map(|account| account.id)
-        .collect();
-    if account_ids.is_empty() {
-        return;
-    }
-    let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        for account_id in account_ids {
-            if let Err(error) = crate::caldav_credentials::delete_password(&account_id) {
-                app_base::diagnostics::record(format!(
-                    "sign-out: CalDAV password not removed: {error}"
-                ));
-            }
-        }
-        let _ = sender.send(());
-    });
-    if receiver.recv_timeout(KEYRING_WAIT).is_err() {
-        app_base::diagnostics::record("sign-out: the keyring did not answer, passwords may stay");
-    }
 }
 
 /// The managed sign-in browser profiles of both contexts (Chromium and Firefox), their mode

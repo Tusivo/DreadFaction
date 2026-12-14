@@ -50,12 +50,28 @@ fn write_support_bundle_from(
     })
 }
 
+/// Redact credentials that must never appear in diagnostics or support bundles.
+pub fn redact_secret_text(text: &str) -> String {
+    let mut out = text.to_owned();
+    // user:pass@host
+    if let Some(scheme_end) = out.find("://") {
+        let after = scheme_end + 3;
+        if let Some(at) = out[after..].find('@') {
+            let creds = &out[after..after + at];
+            if creds.contains(':') {
+                out.replace_range(after..after + at, "***:***");
+            }
+        }
+    }
+    out
+}
+
 fn write_scrubbed_text(raw: &str, destination: &Path) -> io::Result<()> {
     if raw.trim().is_empty() {
         return Ok(());
     }
     let mut scrubber = Scrubber::default();
-    let scrubbed = crate::caldav_credentials::redact_secret_text(&scrubber.scrub(raw));
+    let scrubbed = redact_secret_text(&scrubber.scrub(raw));
     fs::write(destination, scrubbed)
 }
 
@@ -111,6 +127,13 @@ fn copy_latest_call_timeline(bundle: &Path) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn redacts_userinfo_in_urls() {
+        let scrubbed = super::redact_secret_text("GET https://joe:s3cret@cloud.example/dav/ ok");
+        assert!(!scrubbed.contains("s3cret"));
+        assert!(scrubbed.contains("***:***@cloud.example"));
+    }
+
     use super::*;
     use tempfile::tempdir;
 

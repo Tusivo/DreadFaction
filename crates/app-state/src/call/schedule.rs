@@ -181,11 +181,7 @@ impl AppState {
             let _ = sender.send(Err(NOT_CONNECTED_NOTICE.to_owned()));
             return receiver;
         };
-        let accounts = store::load_calendar_accounts(&self.store);
-        let store = self.store.clone();
-        let created = runtime::spawn(async move {
-            super::meeting_create::create_across_targets(launcher, draft, accounts, store).await
-        });
+        let created = runtime::spawn(async move { launcher.create_meeting(draft).await });
         cx.spawn(async move |this, cx| {
             let outcome = created
                 .await
@@ -284,11 +280,6 @@ impl AppState {
         };
         let snapshot = event.clone();
         let (event_id, ical_uid) = (event.object_id.clone(), event.ical_uid.clone());
-        let source = event.source;
-        let account_id = event.account_id.clone();
-        let calendar_id = event.calendar_id.clone();
-        let series = event.series;
-        let occurrence_start = event.start;
         self.remove_calendar_event(&event_id);
         cx.emit(crate::app_state::AppEvent::CallHistory);
         cx.notify();
@@ -296,53 +287,12 @@ impl AppState {
         let Some(launcher) = launcher else {
             return;
         };
-        let send_updates = self.rsvp_send_response;
-        let store = self.store.clone();
         let deleted = runtime::spawn({
             let event_id = event_id.clone();
             async move {
-                match source {
-                    chatsvc::CalendarSource::Outlook => {
-                        launcher
-                            .delete_calendar_event(&event_id, ical_uid.as_deref())
-                            .await
-                    }
-                    chatsvc::CalendarSource::Google => {
-                        let mut accounts = store::load_calendar_accounts(&store);
-                        let account =
-                            account_id.ok_or_else(|| "Google account missing".to_owned())?;
-                        let calendar = calendar_id.unwrap_or_else(|| "primary".to_owned());
-                        let result = crate::google_calendar_sync::delete_google_event(
-                            &store,
-                            &mut accounts,
-                            &account,
-                            &calendar,
-                            &event_id,
-                            send_updates,
-                        )
-                        .await;
-                        let _ = store::save_calendar_accounts(&store, &accounts);
-                        result
-                    }
-                    chatsvc::CalendarSource::CalDav => {
-                        let mut accounts = store::load_calendar_accounts(&store);
-                        let account =
-                            account_id.ok_or_else(|| "CalDAV account missing".to_owned())?;
-                        let result = crate::caldav_sync::delete_caldav_event(
-                            &mut accounts,
-                            &account,
-                            &event_id,
-                            series,
-                            occurrence_start,
-                        )
-                        .await;
-                        let _ = store::save_calendar_accounts(&store, &accounts);
-                        result
-                    }
-                    chatsvc::CalendarSource::Ics => {
-                        Err("Read-only ICS subscriptions cannot delete events".into())
-                    }
-                }
+                launcher
+                    .delete_calendar_event(&event_id, ical_uid.as_deref())
+                    .await
             }
         });
         cx.spawn(async move |this, cx| {
@@ -528,9 +478,6 @@ impl AppState {
         };
         let previous = event.response;
         let (event_id, ical_uid) = (event.object_id.clone(), event.ical_uid.clone());
-        let source = event.source;
-        let account_id = event.account_id.clone();
-        let calendar_id = event.calendar_id.clone();
         self.set_event_response(&event_id, response_for(reply));
         cx.emit(crate::app_state::AppEvent::CallHistory);
         cx.notify();
@@ -540,60 +487,18 @@ impl AppState {
         };
         let send_response = self.rsvp_send_response;
         let comment = comment.to_owned();
-        let store = self.store.clone();
         let answered = runtime::spawn({
             let event_id = event_id.clone();
             async move {
-                match source {
-                    chatsvc::CalendarSource::Outlook => {
-                        launcher
-                            .respond_to_event(
-                                &event_id,
-                                ical_uid.as_deref(),
-                                reply,
-                                send_response,
-                                &comment,
-                            )
-                            .await
-                    }
-                    chatsvc::CalendarSource::Google => {
-                        let mut accounts = store::load_calendar_accounts(&store);
-                        let account =
-                            account_id.ok_or_else(|| "Google account missing".to_owned())?;
-                        let calendar = calendar_id.unwrap_or_else(|| "primary".to_owned());
-                        let result = crate::google_calendar_sync::respond_google_event(
-                            &store,
-                            &mut accounts,
-                            &account,
-                            &calendar,
-                            &event_id,
-                            reply,
-                            send_response,
-                        )
-                        .await;
-                        let _ = store::save_calendar_accounts(&store, &accounts);
-                        result
-                    }
-                    chatsvc::CalendarSource::CalDav => {
-                        let mut accounts = store::load_calendar_accounts(&store);
-                        let account =
-                            account_id.ok_or_else(|| "CalDAV account missing".to_owned())?;
-                        let href = chatsvc::href_from_object_id(&event_id).to_owned();
-                        let result = crate::caldav_sync::respond_caldav_event(
-                            &mut accounts,
-                            &account,
-                            &href,
-                            reply,
-                        )
-                        .await
-                        .map(|_| ());
-                        let _ = store::save_calendar_accounts(&store, &accounts);
-                        result
-                    }
-                    chatsvc::CalendarSource::Ics => {
-                        Err("Read-only ICS subscriptions cannot RSVP".into())
-                    }
-                }
+                launcher
+                    .respond_to_event(
+                        &event_id,
+                        ical_uid.as_deref(),
+                        reply,
+                        send_response,
+                        &comment,
+                    )
+                    .await
             }
         });
         cx.spawn(async move |this, cx| {

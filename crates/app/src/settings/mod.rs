@@ -1,14 +1,12 @@
 mod about;
 mod account;
 mod appearance;
-mod caldav_form;
 mod calendar;
 mod calls;
 mod chats;
 mod devices;
 mod dialog;
 mod general;
-mod google_client_form;
 mod help;
 mod mcp;
 mod nav;

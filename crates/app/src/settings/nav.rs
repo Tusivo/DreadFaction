@@ -9,14 +9,13 @@ use crate::settings_section::SettingsSection;
 use crate::theme;
 use crate::views::widgets::icon;
 
-pub const TEAMS_GROUP: [SettingsSection; 8] = [
+pub const TEAMS_GROUP: [SettingsSection; 7] = [
     SettingsSection::General,
     SettingsSection::Notifications,
     SettingsSection::Appearance,
     SettingsSection::Chats,
     SettingsSection::Calls,
     SettingsSection::Calendar,
-    SettingsSection::CalendarAccounts,
     SettingsSection::Devices,
 ];
 pub const APP_GROUP: [SettingsSection; 2] = [SettingsSection::Agents, SettingsSection::Mcp];
@@ -35,21 +34,6 @@ const CALENDAR_VIEW_TERMS: [&str; 6] = [
     "settings.calendar.time_scale",
     "settings.calendar.weekend",
     "settings.calendar.open_expanded",
-];
-
-const CALENDAR_ACCOUNTS_TERMS: [&str; 12] = [
-    "settings.calendar.google_title",
-    "settings.calendar.google_client_id",
-    "settings.calendar.google_client_secret",
-    "settings.calendar.google_client_guide_1",
-    "settings.calendar.connect_button",
-    "settings.calendar.caldav_title",
-    "settings.calendar.caldav_connect",
-    "settings.calendar.ics_title",
-    "settings.calendar.ics_connect",
-    "settings.calendar.section_home",
-    "settings.calendar.section_write",
-    "settings.calendar.outlook_mailbox",
 ];
 
 fn search_terms(section: SettingsSection) -> Vec<String> {
@@ -97,9 +81,6 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
         ],
         SettingsSection::Calls => vec![tr("settings.calls.ringtones")],
         SettingsSection::Calendar => CALENDAR_VIEW_TERMS.iter().map(|key| tr(key)).collect(),
-        SettingsSection::CalendarAccounts => {
-            CALENDAR_ACCOUNTS_TERMS.iter().map(|key| tr(key)).collect()
-        }
         SettingsSection::Devices => vec![
             "Speaker".to_owned(),
             "Microphone".to_owned(),
@@ -155,7 +136,6 @@ pub fn label(section: SettingsSection) -> String {
         SettingsSection::Chats => tr("settings.nav.chats"),
         SettingsSection::Calls => tr("settings.nav.calls"),
         SettingsSection::Calendar => tr("settings.nav.calendar"),
-        SettingsSection::CalendarAccounts => tr("settings.nav.calendar_accounts"),
         SettingsSection::Devices => tr("settings.nav.devices"),
         SettingsSection::Agents => tr("settings.nav.agents"),
         SettingsSection::Mcp => tr("settings.nav.mcp"),
@@ -172,7 +152,6 @@ fn icon_name(section: SettingsSection) -> IconName {
         SettingsSection::Chats => IconName::MessageSquare,
         SettingsSection::Calls => IconName::Phone,
         SettingsSection::Calendar => IconName::Calendar,
-        SettingsSection::CalendarAccounts => IconName::Calendar,
         SettingsSection::Devices => IconName::Headphones,
         SettingsSection::Agents => IconName::Bot,
         SettingsSection::Mcp => IconName::Plug,
@@ -197,7 +176,6 @@ fn element_id(section: SettingsSection) -> &'static str {
         SettingsSection::Chats => "settings-nav-chats",
         SettingsSection::Calls => "settings-nav-calls",
         SettingsSection::Calendar => "settings-nav-calendar",
-        SettingsSection::CalendarAccounts => "settings-nav-calendar-accounts",
         SettingsSection::Devices => "settings-nav-devices",
         SettingsSection::Agents => "settings-nav-agents",
         SettingsSection::Mcp => "settings-nav-mcp",
@@ -453,7 +431,6 @@ mod tests {
                 "calls.chrome.music_mode",
             ],
             SettingsSection::Calendar => &super::CALENDAR_VIEW_TERMS,
-            SettingsSection::CalendarAccounts => &super::CALENDAR_ACCOUNTS_TERMS,
             _ => &[],
         }
     }
@@ -462,13 +439,6 @@ mod tests {
     fn every_search_term_names_a_setting_on_its_page() {
         let _guard = crate::i18n::locale_test_lock();
         apply_locale("en");
-        let calendar_accounts_source = concat!(
-            include_str!("calendar.rs"),
-            "\n",
-            include_str!("caldav_form.rs"),
-            "\n",
-            include_str!("google_client_form.rs"),
-        );
         let pages = [
             (SettingsSection::General, include_str!("general.rs")),
             (
@@ -478,7 +448,6 @@ mod tests {
             (SettingsSection::Appearance, include_str!("appearance.rs")),
             (SettingsSection::Devices, include_str!("devices.rs")),
             (SettingsSection::Calendar, include_str!("calendar.rs")),
-            (SettingsSection::CalendarAccounts, calendar_accounts_source),
         ];
         for (section, source) in pages {
             for key in search_term_keys(section) {

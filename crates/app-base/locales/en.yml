@@ -46,7 +46,6 @@ settings:
     chats: Chats and channels
     calls: Calls
     calendar: Calendar
-    calendar_accounts: Calendar accounts
     devices: Devices
     agents: Agents
     mcp: MCP
@@ -107,64 +106,17 @@ settings:
     section_google: GOOGLE
     section_caldav: CALDAV
     section_ics: ICS SUBSCRIPTIONS
-    section_home: HOME CALENDAR
-    section_write: ALSO WRITE TO
-    google_title: Google Calendar
-    google_client_status_title: OAuth client
     google_client_status_own: Your client
-    google_client_status_builtin: "Built-in client, or TEAMS_GOOGLE_CLIENT_ID when set"
-    google_client_status_missing: "No client yet. Save one here, or use a build that includes one."
-    google_client_id: Client ID
-    google_client_secret: Client secret
-    google_client_secret_kept: A secret is saved. Leave this empty to keep it.
-    google_client_save: Save
-    google_client_reset: Use built-in client
-    google_client_saved: Saved. Connect Google uses this client.
-    google_client_saved_reconnect: Saved. Connect Google again. Existing tokens belong to the previous client.
-    google_client_cleared: Cleared. Connect uses the built-in client again.
-    google_client_cleared_reconnect: Cleared. Connect Google again. Existing tokens belong to the previous client.
-    google_client_secret_required: Enter the client secret. A saved secret can be left blank.
-    google_client_save_failed: The Google client could not be saved.
-    google_client_guide_1: "1. Open https://console.cloud.google.com/ and choose a project."
-    google_client_guide_2: "2. Enable the Google Calendar API."
-    google_client_guide_3: "3. Google Auth Platform (OAuth consent screen): External. Add the calendar and userinfo.email scopes. Under Audience, add your Google account as a test user, or publish the app."
-    google_client_guide_4: "4. Clients, then Create client (older consoles: Credentials, OAuth client ID), application type Desktop. Do not set a redirect URI. The app uses http://127.0.0.1 on a free port."
     google_client_guide_5: "5. Paste the client ID and client secret here, save, then choose Connect Google."
-    caldav_title: CalDAV calendar
-    caldav_url: Server URL
-    caldav_username: Username
-    caldav_password: App password
-    caldav_connect: Connect CalDAV
-    caldav_hint: "Use an app password. Templates fill a typical URL for Nextcloud, Fastmail, or iCloud."
-    caldav_template_nextcloud: Nextcloud
-    caldav_template_fastmail: Fastmail
-    caldav_template_icloud: iCloud
-    caldav_connected: CalDAV account connected
-    caldav_connect_failed: CalDAV connect failed
-    caldav_readonly: Read-only
-    ics_title: ICS subscription
-    ics_url: ICS URL
-    ics_name: Display name
-    ics_connect: Add subscription
-    ics_hint: Read-only. For holidays or shared calendar links (including Proton share links).
-    ics_connected: ICS subscription added
-    ics_connect_failed: ICS subscription failed
     connect_button: Connect Google
-    connect_hint: "Opens a browser for sign-in. If Google says the app is not verified, choose Advanced, then continue."
     finish_in_browser: Finish sign-in in your browser.
     open_browser_again: Open browser again
     copy_link: Copy link
-    connected_detail: Connected accounts appear below. Disconnect removes tokens from this device.
-    google_account: Google account
-    disconnect: Disconnect
     primary: Primary calendar
     show_in_grid: Show in calendar grid
     also_write_to: "Also write new meetings to %{name}"
-    outlook_mailbox: Outlook (Microsoft mailbox)
     dual_write_when_google_home: Also write when home is not Outlook
-    outlook_home_detail: Default when no other home calendar is chosen
     no_extra_targets: No extra write targets
-    connect_then_dual_write: "Connect another account, then enable dual-write on a calendar above."
     section_view: VIEW
     default_view: Default view
     default_view_detail: The view the calendar opens in
@@ -184,12 +136,9 @@ settings:
     open_expanded: Open meeting details in the full view
     open_expanded_detail: A click on a meeting skips the small card
     work_hours_not_saved: Work hours were not saved to your mailbox.
-    connect_in_settings: Connect Google in Settings › Calendar
-    google_label: Google
     not_in_build: Google Calendar is not included in this build.
     sign_in_start_failed: Could not start Google sign-in.
     sign_in_cancelled: Google sign-in was cancelled.
-    connected: "Google Calendar connected (%{email})."
     picker_connect_hint: Connect Google in Settings › Calendar
   general:
     auto_start: "Auto-start DreadFaction"
@@ -619,7 +568,6 @@ calendar:
     chat_with_participants: Chat with participants
     previous_month_short: Previous month
     next_month_short: Next month
-    add_calendar: Add calendar
     my_calendars: My calendars
     show_all: Show all
     show_fewer: Show fewer

@@ -10,15 +10,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use store::{CalDavAccount, CalendarAccounts, GoogleAccount, IcsSubscription};
+use store::CalendarAccounts;
 
 use super::calendar_mini_month::mini_month_grid;
 use crate::app_state::AppState;
-use crate::call::calendar_list::{GroupCheck, group_check, listed_calendars, offers_show_all};
+use crate::call::calendar_list::GroupCheck;
 use crate::call::calendar_prefs::OUTLOOK_GROUP;
-use crate::call::week_grid::google_calendar_index;
 use crate::i18n::tr;
-use crate::settings_section::SettingsSection;
 use crate::theme;
 use crate::views::widgets::icon;
 
@@ -53,32 +51,11 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
                 .child(tr("calendar.view.title")),
         )
         .child(mini_month(app, state))
-        .child(add_calendar_row(app))
         .child(outlook_group(
             app,
             &accounts,
             prefs.group_collapsed(OUTLOOK_GROUP),
         ));
-    for account in &accounts.google_accounts {
-        column = column.child(google_group(
-            app,
-            &accounts,
-            account,
-            prefs.group_collapsed(&account.id),
-            state.calendar_expanded_groups.contains(&account.id),
-        ));
-    }
-    for account in &accounts.caldav_accounts {
-        column = column.child(caldav_group(
-            app,
-            &accounts,
-            account,
-            prefs.group_collapsed(&account.id),
-        ));
-    }
-    for subscription in &accounts.ics_subscriptions {
-        column = column.child(ics_row(app, subscription));
-    }
     column
 }
 
@@ -143,30 +120,6 @@ fn mini_month(app: &Entity<AppState>, state: &AppState) -> Div {
         ))
 }
 
-fn add_calendar_row(app: &Entity<AppState>) -> Stateful<Div> {
-    let app = app.clone();
-    h_flex()
-        .id("calendar-add-calendar")
-        .h(px(ROW_HEIGHT))
-        .flex_none()
-        .w_full()
-        .items_center()
-        .gap(px(8.))
-        .px(px(4.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(|row| row.bg(theme::popup_hover()))
-        .text_size(px(13.))
-        .text_color(theme::accent_text())
-        .child(icon(IconName::Plus, 14., theme::accent_text()))
-        .child(tr("calendar.view.add_calendar"))
-        .on_click(move |_, _, cx| {
-            app.update(cx, |state, cx| {
-                state.open_settings(SettingsSection::CalendarAccounts, cx)
-            })
-        })
-}
-
 fn outlook_group(app: &Entity<AppState>, accounts: &CalendarAccounts, collapsed: bool) -> Div {
     let on = accounts.outlook_selected;
     let (toggle_group, toggle_row) = (app.clone(), app.clone());
@@ -196,168 +149,6 @@ fn outlook_group(app: &Entity<AppState>, accounts: &CalendarAccounts, collapsed:
             move |cx| toggle_row.update(cx, |state, cx| state.toggle_outlook_calendar_selected(cx)),
         ))
     })
-}
-
-fn google_group(
-    app: &Entity<AppState>,
-    accounts: &CalendarAccounts,
-    account: &GoogleAccount,
-    collapsed: bool,
-    expanded: bool,
-) -> Div {
-    let selected: Vec<bool> = account
-        .calendars
-        .iter()
-        .map(|calendar| calendar.selected)
-        .collect();
-    let primary: Vec<bool> = account
-        .calendars
-        .iter()
-        .map(|calendar| calendar.primary)
-        .collect();
-    let check = group_check(&selected);
-    let (toggle_group, collapse, expand) = (app.clone(), app.clone(), app.clone());
-    let (group_id, collapse_id, expand_id) =
-        (account.id.clone(), account.id.clone(), account.id.clone());
-    let mut body = group(
-        format!("calendar-group-{}", account.id),
-        account.email.clone(),
-        check,
-        collapsed,
-        move |cx| {
-            toggle_group.update(cx, |state, cx| {
-                state.set_google_account_selected(&group_id, check != GroupCheck::All, cx)
-            })
-        },
-        move |cx| {
-            collapse.update(cx, |state, cx| {
-                state.update_calendar_prefs(|prefs| prefs.toggle_group(&collapse_id), cx)
-            })
-        },
-    );
-    if collapsed {
-        return body;
-    }
-    for index in listed_calendars(&selected, &primary, expanded) {
-        let calendar = &account.calendars[index];
-        let toggle = app.clone();
-        let (account_id, calendar_id) = (account.id.clone(), calendar.id.clone());
-        let color = google_calendar_index(accounts, &account.id, &calendar.id)
-            .map_or_else(theme::accent, theme::calendar_color);
-        body = body.child(calendar_row(
-            format!("calendar-picker-{}-{}", account.id, calendar.id),
-            calendar.summary.clone(),
-            calendar.selected,
-            color,
-            move |cx| {
-                toggle.update(cx, |state, cx| {
-                    state.toggle_google_calendar_selected(&account_id, &calendar_id, cx)
-                });
-            },
-        ));
-    }
-    if offers_show_all(account.calendars.len()) {
-        body = body.child(
-            div()
-                .id(SharedString::from(format!(
-                    "calendar-show-all-{}",
-                    account.id
-                )))
-                .pl(px(28.))
-                .h(px(ROW_HEIGHT))
-                .flex_none()
-                .flex()
-                .items_center()
-                .cursor_pointer()
-                .text_size(px(12.))
-                .text_color(theme::accent_text())
-                .child(if expanded {
-                    tr("calendar.view.show_fewer")
-                } else {
-                    tr("calendar.view.show_all")
-                })
-                .on_click(move |_, _, cx| {
-                    expand.update(cx, |state, cx| {
-                        state.toggle_calendar_group_expanded(&expand_id, cx)
-                    })
-                }),
-        );
-    }
-    body
-}
-
-fn caldav_group(
-    app: &Entity<AppState>,
-    accounts: &CalendarAccounts,
-    account: &CalDavAccount,
-    collapsed: bool,
-) -> Div {
-    let selected: Vec<bool> = account
-        .calendars
-        .iter()
-        .map(|calendar| calendar.selected)
-        .collect();
-    let check = group_check(&selected);
-    let (collapse, group_id) = (app.clone(), account.id.clone());
-    let mut body = group(
-        format!("calendar-group-caldav-{}", account.id),
-        format!("CalDAV · {}", account.display_name),
-        check,
-        collapsed,
-        |_| {},
-        move |cx| {
-            collapse.update(cx, |state, cx| {
-                state.update_calendar_prefs(|prefs| prefs.toggle_group(&group_id), cx)
-            })
-        },
-    );
-    if collapsed {
-        return body;
-    }
-    for calendar in &account.calendars {
-        let toggle = app.clone();
-        let (account_id, calendar_id) = (account.id.clone(), calendar.id.clone());
-        let color_index = accounts
-            .google_accounts
-            .iter()
-            .map(|account| account.calendars.len())
-            .sum::<usize>()
-            + 1
-            + accounts
-                .caldav_accounts
-                .iter()
-                .flat_map(|account| account.calendars.iter().map(|c| c.id.as_str()))
-                .position(|id| id == calendar.id)
-                .unwrap_or(0);
-        body = body.child(calendar_row(
-            format!("calendar-picker-caldav-{}", calendar.id),
-            calendar.summary.clone(),
-            calendar.selected,
-            theme::calendar_color(color_index),
-            move |cx| {
-                toggle.update(cx, |state, cx| {
-                    state.toggle_caldav_calendar_selected(&account_id, &calendar_id, cx)
-                });
-            },
-        ));
-    }
-    body
-}
-
-fn ics_row(app: &Entity<AppState>, subscription: &IcsSubscription) -> Stateful<Div> {
-    let toggle = app.clone();
-    let id = subscription.id.clone();
-    calendar_row(
-        format!("calendar-picker-ics-{}", subscription.id),
-        subscription.summary.clone(),
-        subscription.selected,
-        theme::calendar_color(8),
-        move |cx| {
-            toggle.update(cx, |state, cx| {
-                state.toggle_ics_subscription_selected(&id, cx)
-            })
-        },
-    )
 }
 
 /// Group header: chevron to collapse, a check box for the whole group, the title.

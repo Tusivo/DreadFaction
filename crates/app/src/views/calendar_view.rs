@@ -1152,11 +1152,7 @@ fn load_notices(
                     .tooltip(failure.message.clone())
                     .on_click(move |_, _, cx| {
                         action.update(cx, |state, cx| {
-                            if sign_in {
-                                state.connect_google_calendar(cx);
-                            } else {
-                                state.retry_calendar_week(cx);
-                            }
+                            state.retry_calendar_week(cx);
                         })
                     }),
                 ),

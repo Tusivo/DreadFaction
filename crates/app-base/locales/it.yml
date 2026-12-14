@@ -46,7 +46,6 @@ settings:
     chats: Chat e canali
     calls: Chiamate
     calendar: Calendario
-    calendar_accounts: Account del calendario
     devices: Dispositivi
     agents: Agenti
     mcp: MCP
@@ -107,64 +106,17 @@ settings:
     section_google: GOOGLE
     section_caldav: CALDAV
     section_ics: SOTTOSCRIZIONI ICS
-    section_home: CALENDARIO PRINCIPALE
-    section_write: SCRIVI ANCHE IN
-    google_title: Google Calendar
-    google_client_status_title: Client OAuth
     google_client_status_own: Il tuo client
-    google_client_status_builtin: "Client integrato, oppure TEAMS_GOOGLE_CLIENT_ID se impostato"
-    google_client_status_missing: "Ancora nessun client. Salvane uno qui oppure usa una build che lo includa."
-    google_client_id: ID client
-    google_client_secret: Segreto client
-    google_client_secret_kept: Un segreto è salvato. Lascia vuoto questo campo per mantenerlo.
-    google_client_save: Salva
-    google_client_reset: Usa il client integrato
-    google_client_saved: Salvato. Connetti Google usa questo client.
-    google_client_saved_reconnect: Salvato. Connetti di nuovo Google. I token esistenti appartengono al client precedente.
-    google_client_cleared: Cancellato. Connetti usa di nuovo il client integrato.
-    google_client_cleared_reconnect: Cancellato. Connetti di nuovo Google. I token esistenti appartengono al client precedente.
-    google_client_secret_required: Immetti il segreto client. Un segreto salvato può essere lasciato vuoto.
-    google_client_save_failed: Impossibile salvare il client Google.
-    google_client_guide_1: "1. Apri https://console.cloud.google.com/ e scegli un progetto."
-    google_client_guide_2: "2. Abilita la Google Calendar API."
-    google_client_guide_3: "3. Google Auth Platform (schermata di consenso OAuth): Esterno. Aggiungi gli ambiti calendar e userinfo.email. In Pubblico, aggiungi il tuo account Google come utente di test oppure pubblica l'app."
-    google_client_guide_4: "4. Client, quindi Crea client (console meno recenti: Credenziali, ID client OAuth), tipo di applicazione App desktop. Non impostare un URI di reindirizzamento. L'app usa http://127.0.0.1 su una porta libera."
     google_client_guide_5: "5. Incolla qui l'ID client e il segreto client, salva, quindi scegli Connetti Google."
-    caldav_title: Calendario CalDAV
-    caldav_url: URL del server
-    caldav_username: Nome utente
-    caldav_password: Password per le app
-    caldav_connect: Connetti CalDAV
-    caldav_hint: "Usa una password per le app. I modelli inseriscono un URL tipico per Nextcloud, Fastmail o iCloud."
-    caldav_template_nextcloud: Nextcloud
-    caldav_template_fastmail: Fastmail
-    caldav_template_icloud: iCloud
-    caldav_connected: Account CalDAV connesso
-    caldav_connect_failed: Connessione CalDAV non riuscita
-    caldav_readonly: Sola lettura
-    ics_title: Sottoscrizione ICS
-    ics_url: URL ICS
-    ics_name: Nome visualizzato
-    ics_connect: Aggiungi sottoscrizione
-    ics_hint: Sola lettura. Per festività o collegamenti a calendari condivisi (inclusi i collegamenti di condivisione Proton).
-    ics_connected: Sottoscrizione ICS aggiunta
-    ics_connect_failed: Sottoscrizione ICS non riuscita
     connect_button: Connetti Google
-    connect_hint: "Apre un browser per l'accesso. Se Google indica che l'app non è verificata, scegli Avanzate, quindi continua."
     finish_in_browser: Completa l'accesso nel browser.
     open_browser_again: Apri di nuovo il browser
     copy_link: Copia collegamento
-    connected_detail: Gli account connessi vengono visualizzati qui sotto. Disconnetti rimuove i token da questo dispositivo.
-    google_account: Account Google
-    disconnect: Disconnetti
     primary: Calendario principale
     show_in_grid: Mostra nella griglia del calendario
     also_write_to: "Scrivi le nuove riunioni anche in %{name}"
-    outlook_mailbox: Outlook (cassetta postale Microsoft)
     dual_write_when_google_home: Scrivi anche quando il calendario principale non è Outlook
-    outlook_home_detail: Predefinito quando non è scelto un altro calendario principale
     no_extra_targets: Nessuna destinazione di scrittura aggiuntiva
-    connect_then_dual_write: "Connetti un altro account, quindi abilita la doppia scrittura su un calendario qui sopra."
     section_view: VISUALIZZAZIONE
     default_view: Visualizzazione predefinita
     default_view_detail: La visualizzazione con cui si apre il calendario
@@ -184,12 +136,9 @@ settings:
     open_expanded: Apri i dettagli della riunione nella visualizzazione completa
     open_expanded_detail: Un clic su una riunione salta la scheda ridotta
     work_hours_not_saved: L'orario di lavoro non è stato salvato nella cassetta postale.
-    connect_in_settings: Connetti Google in Impostazioni › Calendario
-    google_label: Google
     not_in_build: Google Calendar non è incluso in questa build.
     sign_in_start_failed: Impossibile avviare l'accesso a Google.
     sign_in_cancelled: L'accesso a Google è stato annullato.
-    connected: "Google Calendar connesso (%{email})."
     picker_connect_hint: Connetti Google in Impostazioni › Calendario
   general:
     auto_start: "Avvia automaticamente DreadFaction"
@@ -619,7 +568,6 @@ calendar:
     chat_with_participants: Chatta con i partecipanti
     previous_month_short: Mese precedente
     next_month_short: Mese successivo
-    add_calendar: Aggiungi calendario
     my_calendars: I miei calendari
     show_all: Mostra tutto
     show_fewer: Mostra meno
