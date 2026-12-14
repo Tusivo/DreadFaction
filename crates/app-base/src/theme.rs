@@ -4,13 +4,9 @@ use gpui_kit::component::elevation::{self, Elevation, ElevationTokens};
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
 
-mod schemes;
+mod palette;
 
-pub use schemes::{
-    ColorScheme, HIGH_CONTRAST, Palette, SCHEMES, Shade, active_palette as palette,
-    active_scheme as scheme, active_shade as shade, default_scheme, palettes, scheme_by_id,
-    set_active_scheme, set_active_shade, set_thread_scheme, set_thread_shade,
-};
+pub use palette::{AMOLED, Palette, active_palette as palette};
 
 const FONT_FAMILY: &str = "Google Sans Flex";
 const MONO_FAMILIES: [&str; 2] = ["Cascadia Code", "Consolas"];
@@ -64,12 +60,7 @@ pub fn apply(cx: &mut App) {
         .iter()
         .find(|family| installed.iter().any(|name| name == *family))
         .map(|family| SharedString::from(*family));
-    let mode = if palette().shade.is_dark() {
-        ThemeMode::Dark
-    } else {
-        ThemeMode::Light
-    };
-    Theme::change(mode, None, cx);
+    Theme::change(ThemeMode::Dark, None, cx);
     Theme::update(cx, |theme| {
         theme.font_family = FONT_FAMILY.into();
         theme.font_size = px(BASE_FONT_SIZE);
@@ -412,10 +403,7 @@ pub fn avatar_palette_len() -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SCHEMES, Shade, avatar_color, avatar_palette_len, color, elevation_tokens,
-        set_thread_scheme, set_thread_shade,
-    };
+    use super::{AMOLED, avatar_color, avatar_palette_len, color, elevation_tokens};
 
     #[test]
     fn calendar_colors_start_with_the_accent_then_follow_the_palette() {
@@ -435,26 +423,14 @@ mod tests {
 
     #[test]
     fn flyout_over_a_dialog_takes_a_lighter_fill_than_the_dialog() {
-        for scheme in SCHEMES {
-            for shade in Shade::ALL {
-                set_thread_scheme(Some(scheme.id));
-                set_thread_shade(Some(shade));
-                let palette = scheme.palette(shade);
-                let tokens = elevation_tokens();
-                assert_eq!(tokens.dialog.fill, color(palette.popup));
-                assert_eq!(tokens.flyout_at(0).fill, color(palette.popup));
-                let nested = tokens.flyout_at(1);
-                assert_eq!(nested.fill, color(palette.popup_nested));
-                assert_ne!(nested.hover, nested.fill);
-                if shade == Shade::Dark {
-                    assert!(nested.fill.l > tokens.dialog.fill.l);
-                    assert!(nested.hover.l > nested.fill.l);
-                    assert_ne!(nested.fill, color(palette.popup_hover));
-                }
-            }
-        }
-        set_thread_scheme(None);
-        set_thread_shade(None);
+        let tokens = elevation_tokens();
+        assert_eq!(tokens.dialog.fill, color(AMOLED.popup));
+        assert_eq!(tokens.flyout_at(0).fill, color(AMOLED.popup));
+        let nested = tokens.flyout_at(1);
+        assert_eq!(nested.fill, color(AMOLED.popup_nested));
+        assert!(nested.fill.l > tokens.dialog.fill.l);
+        assert!(nested.hover.l > nested.fill.l);
+        assert_ne!(nested.fill, color(AMOLED.popup_hover));
     }
 
     #[cfg(target_os = "linux")]

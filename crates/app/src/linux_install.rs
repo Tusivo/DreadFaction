@@ -1,5 +1,5 @@
 //! Linux desktop integration on start: offer to install the binary into
-//! `~/.local/share/rusty-teams` with a menu entry.
+//! `~/.local/share/dreadfaction` with a menu entry.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -25,7 +25,7 @@ mod probe {
     const STEP_TIMEOUT: Duration = Duration::from_secs(15);
     const PAGE_URL: &str = "data:text/html,%3Ctitle%3Eprobe%3C%2Ftitle%3E%3Ch1%3Eprobe%3C%2Fh1%3E";
     const PARENT_CLASS: PCWSTR = w!("EmbedProbeParent");
-    const CONTAINER_CLASS: PCWSTR = w!("RustyTeamsEmbedContainer");
+    const CONTAINER_CLASS: PCWSTR = w!("DreadFactionEmbedContainer");
     const ERROR_REGION: i32 = 0;
     const COMPLEX_REGION: i32 = 3;
 
@@ -84,7 +84,7 @@ mod probe {
 
     fn execute(started: Instant) -> Result<(), String> {
         let parent = create_hidden_parent().map_err(|error| format!("parent window: {error}"))?;
-        let folder = std::env::temp_dir().join("rusty-teams-embed-probe-data");
+        let folder = std::env::temp_dir().join("dreadfaction-embed-probe-data");
         let host = EmbedHost::new(folder, true);
         let (embed, events) = host
             .open(EmbedSpec {

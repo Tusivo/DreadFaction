@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_window_icon_property_holds_every_size_in_argb() {
-        let png = crate::appearance::AppIcon::MicrosoftTeams.png();
+        let png = crate::appearance::AppIcon::Ember.png();
         let property = window_icon_property(png).unwrap();
         let expected: usize = WINDOW_ICON_SIZES
             .iter()
@@ -279,7 +279,8 @@ mod tests {
             )
             .unwrap();
         connection.flush().unwrap();
-        let property = window_icon_property(crate::appearance::AppIcon::RustyTeams.png()).unwrap();
+        let property =
+            window_icon_property(crate::appearance::AppIcon::DreadFaction.png()).unwrap();
         write_window_icon(Some(&display), window, &property).unwrap();
         let atom = connection
             .intern_atom(false, b"_NET_WM_ICON")

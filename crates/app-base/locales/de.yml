@@ -31,7 +31,7 @@ common:
   quit: Beenden
 notice:
   generic_detail: "Etwas ist schiefgelaufen: %{detail}"
-  refused_org_no_sign_in: "%{name} verlangt eine Anmeldung, die Rusty Teams hier noch nicht anzeigen kann, darum ist deine Stammorganisation geöffnet"
+  refused_org_no_sign_in: "%{name} verlangt eine Anmeldung, die DreadFaction hier noch nicht anzeigen kann, darum ist deine Stammorganisation geöffnet"
   refused_org: "Die Anmeldung bei %{name} wurde nicht abgeschlossen, darum ist deine Stammorganisation geöffnet. Wechsle erneut zu %{name}, um es nochmal zu versuchen."
   personal_reaction_unavailable: "Auf persönlichem Teams Free noch nicht verfügbar: Reaktion nicht gesendet"
   personal_delete_unavailable: "Auf persönlichem Teams Free noch nicht verfügbar: Nachricht nicht gelöscht"
@@ -86,7 +86,7 @@ settings:
     create_bundle_detail: Bereinigte Diagnosen und aktuelle Anrufberichte auf diesem Computer
     create_bundle_button: Erstellen
     open_issue: GitHub-Issue
-    open_issue_detail: Öffnet danieldaeschle/rusty-teams mit vorausgefülltem Entwurf
+    open_issue_detail: Öffnet tusivo/DreadFaction mit vorausgefülltem Entwurf
     open_issue_button: Öffnen
     copy_summary: Client-Zusammenfassung
     copy_summary_detail: Denselben englischen Block wie im Issue kopieren
@@ -100,7 +100,6 @@ settings:
     translation: ÜBERSETZUNG
     language: SPRACHE
     regional_format: REGIONALES FORMAT
-    theme: DESIGN
     app_icon: APP-SYMBOL
     appearance_and_sound: DARSTELLUNG UND TON
     sound: TON
@@ -193,7 +192,7 @@ settings:
     connected: "Google Kalender verbunden (%{email})."
     picker_connect_hint: Google in Einstellungen › Kalender verbinden
   general:
-    auto_start: Teams automatisch starten
+    auto_start: "DreadFaction automatisch starten"
     open_in_background: Anwendung im Hintergrund starten
     reopen_last_view: "Dort weitermachen, wo Sie aufgehört haben"
     reopen_last_view_detail: "Öffnet beim Start den letzten Chat, Kanal oder die letzte Ansicht. Aus startet im Chat. Gilt nur für diese Organisation"
@@ -244,20 +243,12 @@ settings:
     teams_channels: Teams und Kanäle
     show_preview: Nachrichtenvorschau anzeigen
   appearance:
-    color_scheme: Farbschema
-    color_scheme_detail: Die Farben für Rusty Teams
-    theme: Design
-    theme_detail: Das Design für Teams
-    theme_follow_os: Systemdesign folgen
-    theme_light: Hell
-    theme_dark: Dunkel
-    theme_high_contrast: Hoher Kontrast
     app_icon: App-Symbol
     app_icon_detail_windows: "In Titelleiste, Taskleiste und Infobereich. Angeheftete Verknüpfungen behalten das Symbol der .exe"
     app_icon_detail: "In Titelleiste, Taskleiste und Infobereich"
     language:
       title: Sprache
-      detail: Sprache für Rusty Teams und Steuerelemente
+      detail: Sprache für DreadFaction und Steuerelemente
       follow_system: Systemeinstellung folgen
     region:
       title: Region
@@ -363,8 +354,8 @@ notify:
   hide_all: Alle ausblenden
   more_waiting: "%{count} weitere warten"
 install:
-  title: Rusty Teams installieren?
-  body: "Rusty Teams nach %{folder} legen und ins Anwendungsmenü aufnehmen?"
+  title: DreadFaction installieren?
+  body: "DreadFaction nach %{folder} legen und ins Anwendungsmenü aufnehmen?"
   move: Installieren
   not_now: Nicht jetzt
   dont_ask: Nicht mehr fragen
@@ -374,29 +365,29 @@ install:
   menu_title: Anwendungsmenü
   installed_detail: "Installiert in %{folder}"
   other_copy_detail: "In %{folder} ist ein anderer Build installiert"
-  not_installed_detail: Nicht installiert. Installieren nimmt Rusty Teams ins Anwendungsmenü auf
+  not_installed_detail: Nicht installiert. Installieren nimmt DreadFaction ins Anwendungsmenü auf
   replace: Durch diesen Build ersetzen
   remove: Entfernen
   ask_on_start: Beim Start nach Installation fragen
-  updates_title: Updates
-  updates_detail: "%{version}. Eine Installation aktualisiert sich. Sonst öffnet sich die Release-Seite"
+  updates_title: "Version"
+  updates_detail: "%{version}"
   updates_detail_dev: "%{version}. Dieser Build sucht nicht nach Releases"
   updates_dev_build: Dieser Build sucht nicht nach Releases
   check_now: Jetzt prüfen
   update_checking: Suche nach Updates...
-  auto_updates: Updates
-  auto_updates_detail: "Nach neuen Releases suchen. Eine Installation aktualisiert sich, sonst öffnet sich die Release-Seite"
+  auto_updates: "Automatische Updates"
+  auto_updates_detail: "Sucht nach neuen Releases, installiert sie und startet neu, wenn du nichts tust"
   update_available_title: Update verfügbar
-  update_available_body: "Rusty Teams %{version} ist verfügbar. Installiert ist %{current}."
+  update_available_body: "DreadFaction %{version} ist verfügbar. Installiert ist %{current}."
   update_now: Aktualisieren
   update_downloading: "%{version} wird heruntergeladen... %{percent} %"
   hide: Ausblenden
   update_ready_title: Update bereit
-  update_ready_body: "%{version} ist heruntergeladen. Starte Rusty Teams neu, um das Update abzuschliessen."
+  update_ready_body: "%{version} ist heruntergeladen. Starte DreadFaction neu, um das Update abzuschliessen."
   later: Später
   restart_now: Jetzt neu starten
   open_release: Release öffnen
-  up_to_date: Rusty Teams ist aktuell
+  up_to_date: DreadFaction ist aktuell
   update_failed: "Update-Prüfung fehlgeschlagen: %{detail}"
 calls:
   notice:
@@ -713,7 +704,7 @@ agents:
 auth:
   sign_in: Anmelden
   splash:
-    starting: Rusty Teams wird gestartet
+    starting: DreadFaction wird gestartet
     signing_in: Anmeldung läuft
     opening_browser: Browser für die Anmeldung wird geöffnet…
     awaiting_browser: Melde dich in dem geöffneten Browserfenster bei Teams an

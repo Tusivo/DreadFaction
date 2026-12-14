@@ -26,7 +26,7 @@ use crate::geometry::{EmbedBounds, local_cutouts};
 use crate::host::environment_options;
 use crate::host_dialog::block_app_launch;
 
-const CONTAINER_CLASS: PCWSTR = w!("RustyTeamsEmbedContainer");
+const CONTAINER_CLASS: PCWSTR = w!("DreadFactionEmbedContainer");
 const OWNER_SUBCLASS_ID: usize = 0x5254_4542;
 static REGISTER_CONTAINER_CLASS: Once = Once::new();
 

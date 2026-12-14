@@ -1549,14 +1549,4 @@ mod tests {
     fn light_text_color_stays_as_sent() {
         assert_eq!(Rgba::from(readable(0xffd700, false)), rgb(0xffd700));
     }
-
-    #[test]
-    fn light_text_color_is_darkened_on_a_light_bubble() {
-        theme::set_thread_shade(Some(theme::Shade::Light));
-        let darkened = Rgba::from(readable(0xffd700, false));
-        let bubble = Rgba::from(theme::bubble_other());
-        theme::set_thread_shade(None);
-        assert!(contrast(darkened, bubble) >= MIN_CONTRAST);
-        assert!(darkened.r < 1.);
-    }
 }

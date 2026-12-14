@@ -42,7 +42,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             (
                 "settings-message-density",
                 "Message density",
-                "Compact your chats and see more messages",
+                "Roomy or compact spacing for messages and the chat list",
             ),
             &DENSITY,
             settings.message_density,

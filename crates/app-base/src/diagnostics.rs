@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const DIAGNOSTICS_FILE: &str = "diagnostics.log";
 pub const DIAGNOSTICS_SETTING_KEY: &str = "diagnostics_enabled";
-pub const ENV_DEBUG_LOG: &str = "RUSTY_TEAMS_DEBUG_LOG";
+pub const ENV_DEBUG_LOG: &str = "DREADFACTION_DEBUG_LOG";
 pub const DEBUG_LOG_FLAG: &str = "--debug-log";
 
 const MAX_BYTES: u64 = 1024 * 1024;

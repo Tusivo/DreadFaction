@@ -28,12 +28,12 @@ pub(super) fn write_atomic(path: &Path, contents: &str) -> Result<(), InstallErr
         fs::create_dir_all(parent).map_err(|error| InstallError::io(parent, error))?;
     }
     if existing.is_some() {
-        let backup = sibling(path, "", ".bak-rusty-teams");
+        let backup = sibling(path, "", ".bak-dreadfaction");
         if !backup.exists() {
             fs::copy(path, &backup).map_err(|error| InstallError::io(&backup, error))?;
         }
     }
-    let temporary = sibling(path, ".", ".rusty-teams.tmp");
+    let temporary = sibling(path, ".", ".dreadfaction.tmp");
     let result = write_temporary(&temporary, contents, existing.as_ref())
         .and_then(|()| fs::rename(&temporary, path));
     if let Err(error) = result {

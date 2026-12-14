@@ -494,7 +494,7 @@ fn map_reqwest(error: reqwest::Error) -> Error {
 }
 
 pub fn new_event_uid() -> String {
-    format!("{}@rusty-teams", Uuid::new_v4())
+    format!("{}@dreadfaction", Uuid::new_v4())
 }
 
 pub fn object_id_for(href: &str, uid: &str, series: bool, start: DateTime<Utc>) -> String {

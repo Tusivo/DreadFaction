@@ -1,4 +1,4 @@
-//! Google Calendar OAuth + REST client for rusty-teams calendar accounts.
+//! Google Calendar OAuth + REST client for dreadfaction calendar accounts.
 
 mod loopback;
 mod merge;

@@ -1,6 +1,6 @@
 //! System-wide idle time on a Wayland session via `ext-idle-notify-v1`.
 //!
-//! Wayland idle follows <https://github.com/danieldaeschle/rusty-teams/pull/96>
+//! Wayland idle follows <https://github.com/tusivo/DreadFaction/pull/96>
 //! by Lukas Grundtner. This product line ships only that Wayland slice because
 //! it does not run X11 sessions. Without `WAYLAND_DISPLAY`, or when the
 //! compositor does not offer the protocol, this returns `None` and presence

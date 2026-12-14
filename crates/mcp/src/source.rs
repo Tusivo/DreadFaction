@@ -10,7 +10,7 @@ pub type SourceFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, SourceError
 
 #[derive(Debug, thiserror::Error)]
 pub enum SourceError {
-    #[error("rusty-teams is not connected to Teams")]
+    #[error("dreadfaction is not connected to Teams")]
     NotConnected,
     #[error("{0} is not supported by this build")]
     Unsupported(&'static str),

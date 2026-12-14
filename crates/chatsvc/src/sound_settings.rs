@@ -124,7 +124,7 @@ fn switch_value(on: bool) -> &'static str {
     if on { ON } else { OFF }
 }
 
-/// Writes only the fields that changed, so values rusty-teams does not know (tactile sounds) survive.
+/// Writes only the fields that changed, so values dreadfaction does not know (tactile sounds) survive.
 pub fn merge_sound_settings(
     properties: &Value,
     previous: &SoundSettings,

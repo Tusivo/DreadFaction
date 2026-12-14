@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::profile::Environment;
 use crate::sessions::RunningSession;
 
-const SENDER: &str = "rusty-teams";
+const SENDER: &str = "dreadfaction";
 const SOCKET_TIMEOUT: Duration = Duration::from_secs(5);
 const WSL_PROGRAM: &str = "wsl.exe";
 const SOCKET_RELAY_SCRIPT: &str = "import socket,sys;s=socket.socket(socket.AF_UNIX);s.settimeout(5);s.connect(sys.argv[1]);s.sendall(sys.stdin.buffer.read());s.close()";
@@ -197,7 +197,7 @@ mod tests {
     fn the_frame_is_an_auth_line_then_a_user_line() {
         assert_eq!(
             inbox_frame("tok", "Hi \"you\"\nbye", "id-1"),
-            "{\"type\":\"auth\",\"token\":\"tok\"}\n{\"type\":\"user\",\"message\":{\"content\":\"Hi \\\"you\\\"\\nbye\"},\"from\":\"rusty-teams\",\"msg_id\":\"id-1\"}\n"
+            "{\"type\":\"auth\",\"token\":\"tok\"}\n{\"type\":\"user\",\"message\":{\"content\":\"Hi \\\"you\\\"\\nbye\"},\"from\":\"dreadfaction\",\"msg_id\":\"id-1\"}\n"
         );
     }
 
@@ -274,7 +274,7 @@ mod tests {
             assert_eq!(lines.len(), 2);
             assert_eq!(lines[0], r#"{"type":"auth","token":"tok"}"#);
             assert!(lines[1].starts_with(
-                r#"{"type":"user","message":{"content":"hello"},"from":"rusty-teams","msg_id":""#
+                r#"{"type":"user","message":{"content":"hello"},"from":"dreadfaction","msg_id":""#
             ));
         }
 

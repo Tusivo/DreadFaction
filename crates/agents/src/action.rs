@@ -18,7 +18,7 @@ const BUILD_TEMPLATE: &str = concat!(
     "The `teams` MCP server can show images of messages (`get_image`) and list the newest messages of other chats (`recent_messages`). `write_message` also takes up to 4 images; to mention someone pass mentions:[{user_id,name}] (user ids are in read_messages sender_id/mentions), and `add_reaction` adds an emoji reaction to a message.",
     " When done, write a short reply to {sender} with the `write_message` tool of the `teams` MCP server: conversation_id \"{conversation_id}\", reply_to_message_id \"{message_id}\", session_id \"{session_id}\", agent \"{agent}\". To watch something slow such as CI or a pull request, call `schedule_wakeup` of the `teams` MCP server with session_id \"{session_id}\" and end your turn instead of waiting; you are resumed later, also after a restart. {extra}"
 );
-pub const ANSWER_WORKING_DIR: &str = "~/.rusty-teams/answer";
+pub const ANSWER_WORKING_DIR: &str = "~/.dreadfaction/answer";
 const ANSWER_ARGS: &str = "--allowedTools mcp__teams";
 const BUILD_ARGS: &str = "--permission-mode acceptEdits";
 const LEGACY_ANSWER_ARGS: &str = "--allowedTools WebSearch,WebFetch,Read,Grep,Glob,mcp__teams";

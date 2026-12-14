@@ -25,7 +25,12 @@ fn main() {
     let release_tag = std::env::var("GITHUB_REF_NAME")
         .ok()
         .filter(|_| std::env::var("GITHUB_REF_TYPE").as_deref() == Ok("tag"))
-        .filter(|tag| tag.starts_with('v'));
+        .filter(|tag| tag.starts_with('v'))
+        .or_else(|| {
+            // A hand-built release is its own version, so it can update itself later.
+            (std::env::var("PROFILE").as_deref() == Ok("release"))
+                .then(|| format!("v{}", env!("CARGO_PKG_VERSION")))
+        });
     if let Some(tag) = release_tag {
         println!("cargo:rustc-env=TEAMS_RELEASE_TAG={tag}");
     }
@@ -44,7 +49,7 @@ fn main() {
         println!("cargo:rerun-if-changed={reference}");
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        println!("cargo:rerun-if-changed=assets/icon/teams-fast.ico");
+        println!("cargo:rerun-if-changed=assets/icon/dreadfaction.ico");
         println!("cargo:rerun-if-changed=assets/icon/app.rc");
         embed_resource::compile("assets/icon/app.rc", embed_resource::NONE)
             .manifest_optional()

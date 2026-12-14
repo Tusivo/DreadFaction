@@ -17,7 +17,7 @@ use crate::tools::TeamsTools;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ServerError {
-    #[error("port {port} is already in use, choose another port in rusty-teams Settings > MCP")]
+    #[error("port {port} is already in use, choose another port in dreadfaction Settings > MCP")]
     PortInUse { port: u16 },
     #[error("cannot start the MCP server on port {port}: {source}")]
     Bind { port: u16, source: std::io::Error },

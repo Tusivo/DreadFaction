@@ -3138,20 +3138,6 @@ mod frames {
         check_settings_dialog(cx, &sections);
     }
 
-    #[gpui_kit::test]
-    fn settings_dialog_keeps_its_inset_in_the_teams_scheme(cx: &mut TestAppContext) {
-        crate::theme::set_thread_scheme(Some("teams"));
-        check_settings_dialog(cx, &[SettingsSection::Appearance, SettingsSection::General]);
-        crate::theme::set_thread_scheme(None);
-    }
-
-    #[gpui_kit::test]
-    fn settings_dialog_keeps_its_inset_in_the_light_theme(cx: &mut TestAppContext) {
-        crate::theme::set_thread_shade(Some(crate::theme::Shade::Light));
-        check_settings_dialog(cx, &[SettingsSection::Appearance, SettingsSection::General]);
-        crate::theme::set_thread_shade(None);
-    }
-
     fn check_settings_dialog(cx: &mut TestAppContext, sections: &[SettingsSection]) {
         let (handle, state) = mount_with(cx, true);
         let mut visual = VisualTestContext::from_window(handle, cx);
@@ -3717,7 +3703,7 @@ mod frames {
 
     const MENU_ITEMS_SCANNED: usize = 40;
     const MENU_CHAT: &str = "demo-chat-release";
-    const THEME_SELECT: &str = "settings-theme";
+    const LANGUAGE_SELECT: &str = "settings-language";
     const CALENDAR_DEFAULT_VIEW_SELECT: &str = "settings-calendar-default-view";
 
     struct MenuRow {
@@ -3940,7 +3926,7 @@ mod frames {
 
     #[gpui_kit::test]
     fn settings_select_list_lines_up_with_its_trigger(cx: &mut TestAppContext) {
-        select_list_lines_up(cx, SettingsSection::Appearance, THEME_SELECT);
+        select_list_lines_up(cx, SettingsSection::Appearance, LANGUAGE_SELECT);
     }
 
     #[gpui_kit::test]

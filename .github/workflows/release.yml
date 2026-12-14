@@ -1,0 +1,50 @@
+# Push a tag such as v1.0.1 (matching the version in Cargo.toml) to publish a release.
+# The app looks here for updates.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      # Optional repository variable. With it set, the app only installs signed updates.
+      TEAMS_RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./scripts/build-windows.ps1
+          if (-not (Test-Path "target/dist/DreadFaction-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-amd64.exe")) {
+            throw "Tag $env:GITHUB_REF_NAME does not match the version in Cargo.toml"
+          }
+
+      - name: Sign
+        if: env.TEAMS_RELEASE_PUBLIC_KEY != ''
+        shell: bash
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_SIGNING_KEY"
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key"
+          for binary in target/dist/*.exe; do
+            openssl pkeyutl -sign -inkey "$key" -rawin -in "$binary" | base64 -w0 > "$binary.sig"
+          done
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" target/dist/* --title "DreadFaction $GITHUB_REF_NAME" --generate-notes

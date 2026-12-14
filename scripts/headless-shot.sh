@@ -45,7 +45,7 @@ sleep "$wait_seconds"
 if [[ -n $window_size ]]; then
   window_width=${window_size%x*}
   window_height=${window_size#*x}
-  window_id=$(xdotool search --sync --onlyvisible --pid "$app_pid" --name '^Rusty Teams$' | head -n 1)
+  window_id=$(xdotool search --sync --onlyvisible --pid "$app_pid" --name '^DreadFaction$' | head -n 1)
   resized=false
   for _ in 1 2 3 4 5 6 7 8; do
     xdotool windowmove "$window_id" 0 0

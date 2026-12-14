@@ -29,7 +29,7 @@ use crate::sleep::{Activity, CallTally, Sleep, blocker, call_label};
 use crate::transport::{HostState, UiRequest, WebViewTransport};
 use crate::{BROWSER_ARGUMENTS, FORWARDED_EVENTS};
 
-const WINDOW_CLASS: PCWSTR = w!("RustyTeamsWebView");
+const WINDOW_CLASS: PCWSTR = w!("DreadFactionWebView");
 const WM_DRAIN: u32 = WM_APP;
 const WM_RESTART: u32 = WM_APP + 1;
 const LOGIN_TIMER: usize = 1;

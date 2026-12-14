@@ -81,7 +81,7 @@ struct AgentApiHandle(Entity<AgentApi>);
 
 impl Global for AgentApiHandle {}
 
-const DEMO_PORT_ENV: &str = "RUSTY_TEAMS_MCP_PORT";
+const DEMO_PORT_ENV: &str = "DREADFACTION_MCP_PORT";
 const SEEN_PROPOSALS_KEY: &str = "activity_seen_proposals";
 
 pub fn endpoint_url(port: u16) -> String {
@@ -109,7 +109,7 @@ pub fn agent_homes(demo: bool) -> Homes {
         Homes {
             entries: vec![(
                 Location::Native,
-                std::env::temp_dir().join("rusty-teams-demo-home"),
+                std::env::temp_dir().join("dreadfaction-demo-home"),
             )],
         }
     } else {

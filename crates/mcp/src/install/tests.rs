@@ -48,7 +48,7 @@ fn make_available(target: Target, home: &Path) {
 
 fn backup_of(path: &Path) -> PathBuf {
     let mut name = path.file_name().unwrap().to_os_string();
-    name.push(".bak-rusty-teams");
+    name.push(".bak-dreadfaction");
     path.with_file_name(name)
 }
 

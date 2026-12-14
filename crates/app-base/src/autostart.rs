@@ -4,7 +4,7 @@ use std::path::Path;
 pub const AUTOSTART_FLAG: &str = "--autostart";
 const BACKGROUND_META_KEY: &str = "startup.open_in_background";
 #[cfg(any(not(windows), test))]
-const ENTRY_ID: &str = "rusty-teams";
+const ENTRY_ID: &str = "dreadfaction";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct StartupSettings {
@@ -207,10 +207,10 @@ mod tests {
             command,
             format!("\"/opt/rusty teams/teams\" {AUTOSTART_FLAG}")
         );
-        let entry = desktop_entry("Rusty Teams", Path::new("/opt/teams"));
+        let entry = desktop_entry("DreadFaction", Path::new("/opt/teams"));
         assert!(entry.starts_with("[Desktop Entry]\n"));
         assert!(entry.contains(&format!("Exec=\"/opt/teams\" {AUTOSTART_FLAG}\n")));
-        assert!(entry.contains("Name=Rusty Teams\n"));
+        assert!(entry.contains("Name=DreadFaction\n"));
     }
 
     #[test]
@@ -220,23 +220,23 @@ mod tests {
             command_with(Path::new("/opt/teams"), &account),
             format!("\"/opt/teams\" --account work {AUTOSTART_FLAG}")
         );
-        assert_eq!(entry_file_name(None), "rusty-teams.desktop");
-        assert_eq!(entry_file_name(Some("work")), "rusty-teams-work.desktop");
+        assert_eq!(entry_file_name(None), "dreadfaction.desktop");
+        assert_eq!(entry_file_name(Some("work")), "dreadfaction-work.desktop");
     }
 
     #[test]
     fn a_nix_install_starts_by_name_so_an_update_keeps_the_entry_working() {
         let store_path =
-            Path::new("/nix/store/0c9yrd3m1s3jvw0fsgnmj4bz4ga7bykq-rusty-teams-0.7.0/bin/teams");
-        let entry = desktop_entry("Rusty Teams", &stable_executable(store_path.to_path_buf()));
+            Path::new("/nix/store/0c9yrd3m1s3jvw0fsgnmj4bz4ga7bykq-dreadfaction-0.7.0/bin/teams");
+        let entry = desktop_entry("DreadFaction", &stable_executable(store_path.to_path_buf()));
         assert!(entry.contains(&format!("Exec=\"teams\" {AUTOSTART_FLAG}\n")));
         assert_eq!(
             stable_executable("/usr/bin/teams".into()),
             Path::new("/usr/bin/teams")
         );
         assert_eq!(
-            stable_executable("/home/a/.local/share/rusty-teams/teams".into()),
-            Path::new("/home/a/.local/share/rusty-teams/teams")
+            stable_executable("/home/a/.local/share/dreadfaction/teams".into()),
+            Path::new("/home/a/.local/share/dreadfaction/teams")
         );
     }
 

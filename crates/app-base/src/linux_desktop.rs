@@ -1,4 +1,4 @@
-//! Desktop integration on Linux: the install folder (`~/.local/share/rusty-teams`),
+//! Desktop integration on Linux: the install folder (`~/.local/share/dreadfaction`),
 //! the `.desktop` entry and the menu icon.
 
 use std::fs;
@@ -8,12 +8,12 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Matches the window's app id, so KDE pairs the window with the entry.
-pub const DESKTOP_ID: &str = "rusty-teams";
+pub const DESKTOP_ID: &str = "dreadfaction";
 /// Name the `.desktop` entry, the tray and `hicolor` use for the icon.
-pub const ICON_NAME: &str = "rusty-teams";
+pub const ICON_NAME: &str = "dreadfaction";
 pub const BINARY_FILE_NAME: &str = "teams";
 pub const ICON_SIZES: [u32; 7] = [256, 128, 64, 48, 32, 24, 16];
-const INSTALL_FOLDER: &str = "rusty-teams";
+const INSTALL_FOLDER: &str = "dreadfaction";
 const DONT_ASK_META_KEY: &str = "linux.install.dont_ask";
 
 /// Cargo marks its target folder with `CACHEDIR.TAG`; a binary in
@@ -160,7 +160,8 @@ pub fn install_binary(executable: &Path, layout: &Layout) -> io::Result<PathBuf>
         }
     }
     make_executable(&target)?;
-    install_icon(layout, crate::appearance::AppIcon::RustyTeams.png()).map_err(io::Error::other)?;
+    install_icon(layout, crate::appearance::AppIcon::DreadFaction.png())
+        .map_err(io::Error::other)?;
     write_desktop_entry(layout, &target)?;
     refresh_desktop_caches(layout);
     Ok(target)
@@ -379,15 +380,15 @@ mod tests {
         let layout = Layout::new("/home/a/.local/share");
         assert_eq!(
             layout.installed_binary(),
-            Path::new("/home/a/.local/share/rusty-teams/teams")
+            Path::new("/home/a/.local/share/dreadfaction/teams")
         );
         assert_eq!(
             layout.desktop_file(),
-            Path::new("/home/a/.local/share/applications/rusty-teams.desktop")
+            Path::new("/home/a/.local/share/applications/dreadfaction.desktop")
         );
         assert_eq!(
             layout.icon_file(48),
-            Path::new("/home/a/.local/share/icons/hicolor/48x48/apps/rusty-teams.png")
+            Path::new("/home/a/.local/share/icons/hicolor/48x48/apps/dreadfaction.png")
         );
     }
 
@@ -395,20 +396,20 @@ mod tests {
     fn package_and_appimage_installs_count_as_packaged() {
         use std::ffi::OsStr;
         assert!(is_packaged(Path::new("/usr/bin/teams"), None));
-        assert!(is_packaged(Path::new("/opt/rusty-teams/teams"), None));
+        assert!(is_packaged(Path::new("/opt/dreadfaction/teams"), None));
         assert!(is_packaged(Path::new("/app/bin/teams"), None));
         assert!(is_packaged(
-            Path::new("/nix/store/0c9yrd3m1s3jvw0fsgnmj4bz4ga7bykq-rusty-teams-0.7.0/bin/teams"),
+            Path::new("/nix/store/0c9yrd3m1s3jvw0fsgnmj4bz4ga7bykq-dreadfaction-0.7.0/bin/teams"),
             None
         ));
         assert!(!is_packaged(Path::new("/nix/storeroom/teams"), None));
         assert!(is_packaged(
             Path::new("/tmp/.mount_teamsAbc/usr/bin/teams"),
-            Some(OsStr::new("/home/a/Apps/rusty-teams.AppImage"))
+            Some(OsStr::new("/home/a/Apps/dreadfaction.AppImage"))
         ));
         assert!(!is_packaged(Path::new("/home/a/Downloads/teams"), None));
         assert!(!is_packaged(
-            Path::new("/home/a/.local/share/rusty-teams/teams"),
+            Path::new("/home/a/.local/share/dreadfaction/teams"),
             Some(OsStr::new(""))
         ));
         assert!(!is_packaged(Path::new("/usrlocal/teams"), None));
@@ -419,8 +420,8 @@ mod tests {
         let entry = desktop_entry(Path::new("/home/a/my apps/te\"a$ms"));
         assert!(entry.starts_with("[Desktop Entry]\n"));
         assert!(entry.contains("Exec=\"/home/a/my apps/te\\\"a\\$ms\"\n"));
-        assert!(entry.contains("Icon=rusty-teams\n"));
-        assert!(entry.contains("StartupWMClass=rusty-teams\n"));
+        assert!(entry.contains("Icon=dreadfaction\n"));
+        assert!(entry.contains("StartupWMClass=dreadfaction\n"));
     }
 
     fn assert_installed(installed: &Path, layout: &Layout, content: &[u8]) {

@@ -51,19 +51,19 @@ use crate::call::remote_command::{
 pub use app_base::updater;
 use views::shell::{AppShell, OpenTarget, Startup, bind_keys};
 
-const LINUX_APP_ID: &str = "rusty-teams";
+const LINUX_APP_ID: &str = "dreadfaction";
 const VERSION_MARKER: &str = concat!("teams-build:", env!("TEAMS_BUILD_VERSION"));
-const HTTP_USER_AGENT: &str = "teams-linux";
+const HTTP_USER_AGENT: &str = "dreadfaction";
 const WINDOW_WIDTH: f32 = 1240.;
 const WINDOW_HEIGHT: f32 = 820.;
 const WINDOW_MIN_WIDTH: f32 = 640.;
 const WINDOW_MIN_HEIGHT: f32 = 480.;
 const ENDPOINT_UNREGISTER_TIMEOUT: Duration = Duration::from_millis(800);
-const SINGLE_INSTANCE_NAME: &str = "rusty-teams";
+const SINGLE_INSTANCE_NAME: &str = "dreadfaction";
 #[cfg(windows)]
 const WEBVIEW_FOLDER: &str = "WebView2";
 #[cfg(windows)]
-const DEMO_WEBVIEW_FOLDER: &str = "rusty-teams-demo-WebView2";
+const DEMO_WEBVIEW_FOLDER: &str = "dreadfaction-demo-WebView2";
 
 #[derive(Default)]
 struct Arguments {

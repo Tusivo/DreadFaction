@@ -21,9 +21,9 @@ const PROPOSAL_PERMITS: usize = 4;
 const MAX_PENDING_MEETINGS: usize = 5;
 pub const MIN_WAKEUP_DELAY: Duration = Duration::from_secs(60);
 pub const MAX_WAKEUP_DELAY: Duration = Duration::from_secs(24 * 60 * 60);
-const NOT_AN_APP_SESSION: &str = "schedule_wakeup only works in a session rusty-teams started (Answer, Build this or a send to a session); in your own session use your client's scheduling";
+const NOT_AN_APP_SESSION: &str = "schedule_wakeup only works in a session dreadfaction started (Answer, Build this or a send to a session); in your own session use your client's scheduling";
 
-/// A run started by rusty-teams that asks to be resumed later with `prompt`.
+/// A run started by dreadfaction that asks to be resumed later with `prompt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wakeup {
     pub session_id: String,

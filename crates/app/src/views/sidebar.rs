@@ -54,15 +54,12 @@ pub(crate) mod chat_filter_bar;
 
 pub const SIDEBAR_SCROLL_DIVIDER: &str = "shell/islands/sidebar/divider-scroll";
 const COLLAPSED_TEAMS_META_KEY: &str = "sidebar_collapsed_teams";
-const ROW_HEIGHT: f32 = 54.;
 const ROW_MORE_TOP: f32 = 6.;
 const ROW_MORE_RIGHT: f32 = 6.;
 const PROPOSAL_DOT_SIZE: f32 = 8.;
-const PINNED_CHANNEL_HEIGHT: f32 = 48.;
 const SECTION_HEIGHT: f32 = 30.;
 const SECTION_GAP: f32 = 4.;
 const QUICK_VIEWS_SECTION_ID: &str = "quick-views";
-const QUICK_ROW_HEIGHT: f32 = 32.;
 const QUICK_ICON_SIZE: f32 = 18.;
 const QUICK_VIEWS: [(QuickView, &str); 3] = [
     (QuickView::Mentions, "alternate_email"),
@@ -82,9 +79,6 @@ const HINT_HEIGHT: f32 = 26.;
 const SEE_MORE_HEIGHT: f32 = 28.;
 const FALLBACK_VIEWPORT: f32 = 900.;
 const VIEWPORT_MARGIN: f32 = 300.;
-const AVATAR_SIZE: f32 = 36.;
-const TEAM_ROW_HEIGHT: f32 = 36.;
-const CHANNEL_ROW_HEIGHT: f32 = 32.;
 const TEAM_ICON_SIZE: f32 = 20.;
 const TEAM_ICON_RADIUS: f32 = 4.;
 const CHANNEL_INDENT: f32 = 60.;
@@ -104,8 +98,49 @@ fn proposal_label(agent: &str) -> String {
     )
 }
 
-fn chat_row_height(compact: bool) -> f32 {
-    if compact { 32. } else { ROW_HEIGHT }
+/// Row sizes of the left pane. They follow the same Comfy/Compact "Message density"
+/// setting as the message feed, so both sides of the window breathe alike.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct RowSizes {
+    /// One line per chat: compact density, or message previews switched off.
+    single_line: bool,
+    chat: f32,
+    avatar: f32,
+    name_text: f32,
+    preview_text: f32,
+    pinned_channel: f32,
+    team: f32,
+    channel: f32,
+    quick: f32,
+}
+
+impl RowSizes {
+    fn new(compact: bool, previews: bool) -> Self {
+        if compact {
+            return RowSizes {
+                single_line: true,
+                chat: 32.,
+                avatar: 20.,
+                name_text: 14.,
+                preview_text: 12.5,
+                pinned_channel: 48.,
+                team: 36.,
+                channel: 32.,
+                quick: 32.,
+            };
+        }
+        RowSizes {
+            single_line: !previews,
+            chat: if previews { 68. } else { 48. },
+            avatar: if previews { 44. } else { 32. },
+            name_text: 14.5,
+            preview_text: 13.,
+            pinned_channel: 60.,
+            team: 44.,
+            channel: 38.,
+            quick: 38.,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -402,6 +437,7 @@ pub struct SidebarView {
     filter_input: Option<Entity<InputState>>,
     filter_subscription: Option<Subscription>,
     last_views: LastViews,
+    rows: RowSizes,
     _activity_observation: Subscription,
     _subscription: Subscription,
     _agent_observation: Option<Subscription>,
@@ -530,6 +566,7 @@ impl SidebarView {
             filter_input: None,
             filter_subscription: None,
             last_views: LastViews::default(),
+            rows: RowSizes::new(false, true),
             _activity_observation: activity_observation,
             _subscription: subscription,
             _agent_observation: agent_observation,
@@ -838,7 +875,7 @@ impl SidebarView {
         h_flex()
             .id("new-chat-draft")
             .mx(px(6.))
-            .h(px(ROW_HEIGHT))
+            .h(px(self.rows.chat))
             .flex_none()
             .px(px(10.))
             .gap(px(12.))
@@ -847,7 +884,7 @@ impl SidebarView {
             .bg(theme::surface_raised())
             .child(
                 div()
-                    .size(px(AVATAR_SIZE))
+                    .size(px(self.rows.avatar))
                     .flex_none()
                     .flex()
                     .items_center()
@@ -997,7 +1034,7 @@ impl SidebarView {
             for (view, glyph) in QUICK_VIEWS {
                 section =
                     section.child(self.quick_view_row(view, glyph, open_view == Some(view), cx));
-                height += QUICK_ROW_HEIGHT;
+                height += self.rows.quick;
             }
         }
         (section, height)
@@ -1013,7 +1050,7 @@ impl SidebarView {
         let label = view.title();
         Button::new(quick_view_button_id(view))
             .ghost()
-            .h(px(QUICK_ROW_HEIGHT - 8.))
+            .h(px(self.rows.quick - 8.))
             .rounded(px(6.))
             .flex_none()
             .debug_selector(move || quick_view_selector(view))
@@ -1038,7 +1075,7 @@ impl SidebarView {
         h_flex()
             .id(quick_view_button_id(view))
             .debug_selector(move || quick_view_selector(view))
-            .h(px(QUICK_ROW_HEIGHT))
+            .h(px(self.rows.quick))
             .flex_none()
             .mx(px(6.))
             .px(px(10.))
@@ -1073,7 +1110,7 @@ impl SidebarView {
         div()
             .id(SharedString::from(format!("see-more-{}", section.id)))
             .mx(px(6.))
-            .pl(px(10. + AVATAR_SIZE + 12.))
+            .pl(px(10. + self.rows.avatar + 12.))
             .h(px(SEE_MORE_HEIGHT))
             .flex()
             .items_center()
@@ -1094,7 +1131,6 @@ impl SidebarView {
         &self,
         item: &ChatItem,
         selected: bool,
-        compact: bool,
         local_preview: Option<&LocalPreview>,
         proposal_agent: Option<&'static str>,
         directory: &Directory,
@@ -1110,7 +1146,7 @@ impl SidebarView {
             .presence_user
             .as_deref()
             .map(|user_id| directory.presence_of(user_id));
-        let avatar_size = if compact { 20. } else { AVATAR_SIZE };
+        let avatar_size = self.rows.avatar;
         let avatar = spec_avatar(directory, &item.avatar, avatar_size, ring);
         let avatar = match presence {
             Some(kind) => with_presence(avatar, kind, avatar_size, ring).into_any_element(),
@@ -1120,7 +1156,7 @@ impl SidebarView {
             .flex_1()
             .min_w_0()
             .truncate()
-            .text_size(px(14.))
+            .text_size(px(self.rows.name_text))
             .font_weight(if unread {
                 FontWeight::BOLD
             } else {
@@ -1157,9 +1193,10 @@ impl SidebarView {
             .min_w_0()
             .gap(px(8.))
             .items_baseline()
+            .when(self.rows.single_line, |title| title.items_center())
             .child(name)
             .child(time);
-        let lines = if compact {
+        let lines = if self.rows.single_line {
             h_flex()
                 .flex_1()
                 .min_w_0()
@@ -1189,7 +1226,7 @@ impl SidebarView {
                         .flex_1()
                         .min_w_0()
                         .overflow_hidden()
-                        .text_size(px(12.5))
+                        .text_size(px(self.rows.preview_text))
                         .text_color(theme::accent_text())
                         .child(div().truncate().child(proposal_label(agent))),
                 ),
@@ -1201,7 +1238,7 @@ impl SidebarView {
                         .overflow_hidden()
                         .gap(px(4.))
                         .items_center()
-                        .text_size(px(12.5))
+                        .text_size(px(self.rows.preview_text))
                         .when(italic, |preview| preview.italic())
                         .text_color(preview_color)
                         .child(div().truncate().child(text))
@@ -1210,11 +1247,11 @@ impl SidebarView {
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(px(2.))
+                .gap(px(4.))
                 .child(title)
                 .child(
                     h_flex()
-                        .h(px(18.))
+                        .h(px(20.))
                         .gap(px(8.))
                         .items_center()
                         .child(preview.unwrap_or_else(|| div().flex_1()))
@@ -1269,7 +1306,7 @@ impl SidebarView {
             .group(row_group)
             .relative()
             .mx(px(6.))
-            .h(px(chat_row_height(compact)))
+            .h(px(self.rows.chat))
             .flex_none()
             .px(px(10.))
             .gap(px(12.))
@@ -1369,17 +1406,11 @@ impl SidebarView {
         let mut list = v_flex().w_full().pb(px(12.));
         let mut skipped_height = 0.;
         let mut others_end = None;
-        let compact = !self
-            .state
-            .read(cx)
-            .directory
-            .section_settings
-            .enabled(ChatSection::MessagePreviews);
-        let row_height = chat_row_height(compact);
+        let row_height = self.rows.chat;
         let directory_state = self.state.clone();
         if drafting {
             list = list.child(self.draft_row());
-            y += ROW_HEIGHT;
+            y += row_height;
         }
         if !self.chat_filter.is_active() {
             let (quick_views, quick_height) = self.quick_views_section(cx);
@@ -1407,7 +1438,6 @@ impl SidebarView {
                     list = list.child(self.chat_row(
                         item,
                         is_selected,
-                        compact,
                         local_preview,
                         proposal_agents.get(&item.id).copied(),
                         directory,
@@ -1465,7 +1495,7 @@ impl SidebarView {
             list = with_spacer(list, &mut skipped_height);
             list = list.child(
                 div()
-                    .pl(px(16. + AVATAR_SIZE + 12.))
+                    .pl(px(16. + self.rows.avatar + 12.))
                     .h(px(SEE_MORE_HEIGHT))
                     .flex()
                     .items_center()
@@ -1530,7 +1560,7 @@ impl SidebarView {
         h_flex()
             .id(SharedString::from(format!("pinned-{channel_id}")))
             .mx(px(6.))
-            .h(px(PINNED_CHANNEL_HEIGHT))
+            .h(px(self.rows.pinned_channel))
             .px(px(10.))
             .gap(px(12.))
             .items_center()
@@ -1638,11 +1668,11 @@ impl SidebarView {
             can_add_channel: entry.rights.add_channel,
         };
         band.place(
-            TEAM_ROW_HEIGHT,
+            self.rows.team,
             h_flex()
                 .id(SharedString::from(format!("team-{team_id}")))
                 .mx(px(6.))
-                .h(px(TEAM_ROW_HEIGHT))
+                .h(px(self.rows.team))
                 .flex_none()
                 .px(px(10.))
                 .gap(px(8.))
@@ -1702,7 +1732,7 @@ impl SidebarView {
         let rows = team_channel_rows(entry, hoisted_only, revealed, is_selected);
         for channel in &rows.shown {
             band.place(
-                CHANNEL_ROW_HEIGHT,
+                self.rows.channel,
                 self.team_channel_row(
                     channel,
                     is_selected(channel),
@@ -1721,7 +1751,7 @@ impl SidebarView {
         }
         for channel in rows.revealed {
             band.place(
-                CHANNEL_ROW_HEIGHT,
+                self.rows.channel,
                 self.team_channel_row(
                     channel,
                     false,
@@ -1733,7 +1763,7 @@ impl SidebarView {
         }
         let toggle_id = team_id.clone();
         band.place(
-            CHANNEL_ROW_HEIGHT,
+            self.rows.channel,
             self.see_all_channels_row(
                 SharedString::from(format!("hidden-channels-{team_id}")),
                 revealed,
@@ -1757,7 +1787,7 @@ impl SidebarView {
             .id(id)
             .debug_selector(|| SEE_ALL_CHANNELS_TAG.into())
             .mx(px(6.))
-            .h(px(CHANNEL_ROW_HEIGHT))
+            .h(px(self.rows.channel))
             .flex_none()
             .pl(px(CHANNEL_INDENT))
             .pr(px(10.))
@@ -1829,7 +1859,7 @@ impl SidebarView {
             .id(SharedString::from(format!("channel-{}", channel.id)))
             .debug_selector(|| CHANNEL_ROW_TAG.into())
             .mx(px(6.))
-            .h(px(CHANNEL_ROW_HEIGHT))
+            .h(px(self.rows.channel))
             .flex_none()
             .pl(px(CHANNEL_INDENT))
             .pr(px(10.))
@@ -1961,7 +1991,7 @@ impl SidebarView {
             for (entry, channel) in pinned {
                 let is_selected = selected == Some(Selection::Channel(channel.id.clone()));
                 band.place(
-                    PINNED_CHANNEL_HEIGHT,
+                    self.rows.pinned_channel,
                     self.channel_row(
                         &channel.id,
                         entry,
@@ -2354,6 +2384,16 @@ impl ChannelWindow {
 
 impl Render for SidebarView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        {
+            let state = self.state.read(cx);
+            let compact = state.account_chat_settings().message_density
+                == teams_core::MessageDensity::Compact;
+            let previews = state
+                .directory
+                .section_settings
+                .enabled(ChatSection::MessagePreviews);
+            self.rows = RowSizes::new(compact, previews);
+        }
         let window_height = f32::from(window.viewport_size().height);
         let body = match self.tab {
             SidebarTab::Activity => self.activity_panel.clone().into_any_element(),

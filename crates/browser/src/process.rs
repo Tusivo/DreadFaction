@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_firefox_runs_the_profile_its_command_line_names() {
-        let profile = "/Users/joe/Library/Application Support/rusty-teams-firefox";
+        let profile = "/Users/joe/Library/Application Support/dreadfaction-firefox";
         let own = format!(
             "/Applications/Zen.app/Contents/MacOS/zen --remote-debugging-port=9221 --profile {profile} --no-remote https://teams.cloud.microsoft/"
         );

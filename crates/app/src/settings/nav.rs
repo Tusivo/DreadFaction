@@ -19,7 +19,7 @@ pub const TEAMS_GROUP: [SettingsSection; 8] = [
     SettingsSection::CalendarAccounts,
     SettingsSection::Devices,
 ];
-pub const RUSTY_GROUP: [SettingsSection; 2] = [SettingsSection::Agents, SettingsSection::Mcp];
+pub const APP_GROUP: [SettingsSection; 2] = [SettingsSection::Agents, SettingsSection::Mcp];
 const ITEM_MIN_HEIGHT: f32 = 32.;
 const ITEM_PADDING_Y: f32 = 6.;
 const ITEM_LINE_HEIGHT: f32 = 20.;
@@ -85,8 +85,6 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
             tr("settings.appearance.region.title"),
             tr("settings.appearance.clock.title"),
             tr("settings.appearance.first_day.title"),
-            tr("settings.appearance.theme"),
-            tr("settings.appearance.color_scheme"),
             tr("settings.appearance.app_icon"),
         ],
         SettingsSection::Chats => vec![
@@ -143,7 +141,7 @@ pub fn matches(section: SettingsSection, query: &str) -> bool {
 pub fn first_match(query: &str, agents_available: bool) -> Option<SettingsSection> {
     TEAMS_GROUP
         .into_iter()
-        .chain(RUSTY_GROUP)
+        .chain(APP_GROUP)
         .chain([SettingsSection::Help, SettingsSection::About])
         .filter(|section| agents_available || *section != SettingsSection::Agents)
         .find(|section| matches(*section, query))
@@ -232,7 +230,7 @@ pub fn render_nav(
         .filter(|section| matches(*section, query))
         .map(item)
         .collect();
-    let rusty: Vec<Stateful<Div>> = RUSTY_GROUP
+    let rusty: Vec<Stateful<Div>> = APP_GROUP
         .into_iter()
         .filter(|section| agents_available || *section != SettingsSection::Agents)
         .filter(|section| matches(*section, query))
@@ -315,7 +313,7 @@ pub fn render_nav(
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(theme::text_muted())
-                                .child("RUSTY TEAMS"),
+                                .child("DREADFACTION"),
                         )
                         .child(group(rusty))
                 }),
@@ -440,11 +438,7 @@ mod tests {
                 "settings.notifications.hide_in_calls",
                 "settings.notifications.send_test",
             ],
-            SettingsSection::Appearance => &[
-                "settings.appearance.theme",
-                "settings.appearance.color_scheme",
-                "settings.appearance.app_icon",
-            ],
+            SettingsSection::Appearance => &["settings.appearance.app_icon"],
             SettingsSection::Chats => &[
                 "settings.chats.density",
                 "settings.chats.read_receipts",

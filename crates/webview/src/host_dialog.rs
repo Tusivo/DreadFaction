@@ -22,7 +22,7 @@ use windows::core::{HSTRING, Interface, PWSTR, w};
 use crate::dialog::{DialogCommand, DialogEvent, DialogMode, DialogSpec, NEW_WINDOW_KIND};
 use crate::host::{Shared, fit, shared as running_host};
 
-const DIALOG_CLASS: windows::core::PCWSTR = w!("RustyTeamsDialog");
+const DIALOG_CLASS: windows::core::PCWSTR = w!("DreadFactionDialog");
 const DIALOG_STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_CAPTION.0 | WS_SYSMENU.0);
 const CALL_STYLE: WINDOW_STYLE = WS_OVERLAPPEDWINDOW;
 const MEDIA_ORIGINS: [&str; 3] = [

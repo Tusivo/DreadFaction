@@ -12,16 +12,16 @@ pub const POLL_INTERVAL: Duration = Duration::from_secs(15);
 
 const UPDATE_DIRECTORY: &str = "update";
 #[cfg(windows)]
-const EXE_NAME: &str = "teams.exe";
+const EXE_NAME: &str = "DreadFaction.exe";
 #[cfg(windows)]
-const OLD_EXE_NAME: &str = "teams.old.exe";
+const OLD_EXE_NAME: &str = "DreadFaction.old.exe";
 #[cfg(not(windows))]
 const EXE_NAME: &str = "teams";
 #[cfg(not(windows))]
 const OLD_EXE_NAME: &str = "teams.old";
 const PDB_NAME: &str = "teams.pdb";
 const VERSION_FILE_NAME: &str = "version.txt";
-pub const RELAUNCH_ENV: &str = "RUSTY_TEAMS_RELAUNCH";
+pub const RELAUNCH_ENV: &str = "DREADFACTION_RELAUNCH";
 const CLEANUP_ATTEMPTS: u32 = 30;
 const CLEANUP_INTERVAL: Duration = Duration::from_secs(1);
 const QUIT_GRACE: Duration = Duration::from_secs(3);
@@ -177,7 +177,7 @@ pub fn roll_back(files: &dyn FileSystem, completed: &[FileOperation]) {
     }
 }
 
-const DISABLE_VARIABLE: &str = "RUSTY_TEAMS_DISABLE_UPDATES";
+const DISABLE_VARIABLE: &str = "DREADFACTION_DISABLE_UPDATES";
 
 /// Set by IT to keep the installed version: no release checks, no downloads, no swaps.
 pub fn updates_disabled() -> bool {
@@ -276,7 +276,7 @@ mod platform {
 }
 
 /// Whether this build may replace itself from GitHub releases. On Linux only the copy
-/// installed in `~/.local/share/rusty-teams` updates; a binary run from a
+/// installed in `~/.local/share/dreadfaction` updates; a binary run from a
 /// build folder or a package location is left alone. macOS ships a `.app` and does not
 /// swap its Mach-O in place.
 pub fn self_update_allowed() -> bool {

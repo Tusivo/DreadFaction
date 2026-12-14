@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn icons_come_in_every_size_as_argb() {
-        let png = crate::appearance::AppIcon::RustyTeams.png();
+        let png = crate::appearance::AppIcon::DreadFaction.png();
         let (plain, dotted) = tray_icons(png).unwrap();
         assert_eq!(plain.len(), TRAY_ICON_SIZES.len());
         for (icon, size) in plain.iter().zip(TRAY_ICON_SIZES) {

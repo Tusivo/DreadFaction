@@ -29,7 +29,7 @@ if ! [[ "$deploymentMajor" =~ ^[0-9]+$ ]] || [ "$deploymentMajor" -lt 14 ]; then
 fi
 export MACOSX_DEPLOYMENT_TARGET="$deploymentTarget"
 export PATH="$HOME/.cargo/bin:$PATH"
-entitlements="$repoRoot/scripts/macos/RustyTeams.entitlements"
+entitlements="$repoRoot/scripts/macos/DreadFaction.entitlements"
 target="aarch64-apple-darwin"
 
 rustup target add "$target" >/dev/null
@@ -67,7 +67,7 @@ mkdir -p "$outputDirectory"
 # Wrap the binary in a .app so Finder and the Dock treat it as an application:
 # double-clickable, with the icon, and with the camera / microphone / screen
 # permission prompts (macOS keys those off the bundle, not a bare binary).
-app="$outputDirectory/Rusty Teams.app"
+app="$outputDirectory/DreadFaction.app"
 binary="$(basename "$output")"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$repoRoot/Cargo.toml" | head -1)"
 rm -rf "$app"
@@ -79,11 +79,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Rusty Teams</string>
+    <string>DreadFaction</string>
     <key>CFBundleDisplayName</key>
-    <string>Rusty Teams</string>
+    <string>DreadFaction</string>
     <key>CFBundleIdentifier</key>
-    <string>org.rusty-teams.teams</string>
+    <string>org.dreadfaction.teams</string>
     <key>CFBundleExecutable</key>
     <string>$binary</string>
     <key>CFBundleIconFile</key>
@@ -99,11 +99,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Rusty Teams uses your microphone for calls.</string>
+    <string>DreadFaction uses your microphone for calls.</string>
     <key>NSCameraUsageDescription</key>
-    <string>Rusty Teams uses your camera for video calls.</string>
+    <string>DreadFaction uses your camera for video calls.</string>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>Rusty Teams shares your screen in meetings.</string>
+    <string>DreadFaction shares your screen in meetings.</string>
 </dict>
 </plist>
 PLIST
@@ -112,7 +112,7 @@ PLIST
 # whatever sizes the set has, all downscaled from the 256px original.
 iconset="$(mktemp -d)/teams.iconset"
 mkdir -p "$iconset"
-png="$repoRoot/crates/app/assets/icon/teams-fast-256.png"
+png="$repoRoot/crates/app/assets/icon/dreadfaction-256.png"
 for size in 16 32 64 128 256; do
   sips -z "$size" "$size" "$png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
 done

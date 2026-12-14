@@ -1,0 +1,47 @@
+# Builds the standalone Windows exe into target\dist. .github/workflows/release.yml runs this too.
+# Needs: rustup (stable, MSVC), Visual Studio Build Tools with a Windows SDK, git.
+# Usage:  pwsh scripts/build-windows.ps1
+# Set TEAMS_RELEASE_PUBLIC_KEY (base64 Ed25519) to make the app refuse unsigned updates.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+Set-Location $root
+
+function Invoke-Checked([string] $what) {
+    if ($LASTEXITCODE -ne 0) { throw "$what failed with exit code $LASTEXITCODE" }
+}
+
+# gpui-pre-windows with the patches from scripts/gpui-windows-patches.
+$metadata = cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json -AsHashtable
+Invoke-Checked 'cargo metadata'
+$manifest = ($metadata.packages | Where-Object { $_.name -eq 'gpui-pre-windows' } | Select-Object -First 1).manifest_path
+$patched = Join-Path $root 'target\patched\gpui-pre-windows'
+if (Test-Path $patched) { Remove-Item -Recurse -Force $patched }
+New-Item -ItemType Directory -Force (Split-Path $patched) | Out-Null
+Copy-Item -Recurse (Split-Path $manifest) $patched
+Get-ChildItem -Recurse -File $patched | ForEach-Object { $_.IsReadOnly = $false }
+foreach ($patch in Get-ChildItem (Join-Path $root 'scripts\gpui-windows-patches\*.patch')) {
+    # --directory keeps git apply working although the copy sits inside this repository.
+    git apply --directory=target/patched/gpui-pre-windows -p1 $patch.FullName
+    Invoke-Checked "patch $($patch.Name)"
+}
+
+# The background-effect runtime, embedded into the exe.
+Push-Location (Join-Path $root 'tools\onnxruntime-dll')
+$env:RUSTFLAGS = '-C target-feature=-crt-static'
+cargo build --release
+$dllExit = $LASTEXITCODE
+Remove-Item Env:RUSTFLAGS
+Pop-Location
+if ($dllExit -ne 0) { throw "onnxruntime.dll build failed with exit code $dllExit" }
+$env:CALLING_ONNXRUNTIME_DLL = (Join-Path $root 'tools\onnxruntime-dll\target\release\onnxruntime.dll') -replace '\\', '/'
+
+$patchedForCargo = $patched -replace '\\', '/'
+cargo build -p app --release --config "patch.crates-io.gpui-pre-windows.path='$patchedForCargo'"
+Invoke-Checked 'app build'
+$version = ($metadata.packages | Where-Object { $_.name -eq 'app' } | Select-Object -First 1).version
+$dist = Join-Path $root 'target\dist'
+New-Item -ItemType Directory -Force $dist | Out-Null
+$exe = Join-Path $dist "DreadFaction-$version-windows-amd64.exe"
+Copy-Item -Force (Join-Path $root 'target\release\teams.exe') $exe
+Get-Item $exe | Select-Object FullName, Length

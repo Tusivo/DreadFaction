@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Repackage a Rusty Teams Linux tarball as a single-file Flatpak bundle:
+# Repackage a DreadFaction Linux tarball as a single-file Flatpak bundle:
 #
-#   $DIST/rusty-teams-<version>-linux-<arch>.flatpak
+#   $DIST/dreadfaction-<version>-linux-<arch>.flatpak
 #
 # The app finds, starts and stops the host's browser through `flatpak-spawn --host`
 # (crates/browser/src/host.rs). The release attaches the bundle next to the other packages.
 #
 # Usage: packaging/linux/flatpak-bundle.sh [--no-test] [TARBALL]
 #
-# TARBALL defaults to $DIST/rusty-teams-<version>-linux-<arch>.tar.gz from package.sh. The bundle
+# TARBALL defaults to $DIST/dreadfaction-<version>-linux-<arch>.tar.gz from package.sh. The bundle
 # is built for the host architecture (x86_64 or aarch64), which must match the tarball's.
 # Needs flatpak and flatpak-builder; the freedesktop runtime and SDK named in the manifest are
 # installed per-user from Flathub. Unless --no-test, the bundle is then installed per-user and
@@ -18,7 +18,7 @@ umask 022
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/linux"
-APP_ID=io.github.danieldaeschle.RustyTeams
+APP_ID=io.github.danieldaeschle.DreadFaction
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 TEST=1
@@ -38,14 +38,14 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-BASENAME="rusty-teams-$VERSION-linux-$ARCH"
+BASENAME="dreadfaction-$VERSION-linux-$ARCH"
 TARBALL="${TARBALL:-$DIST/$BASENAME.tar.gz}"
 [[ -f "$TARBALL" ]] || { echo "error: $TARBALL not found (run packaging/linux/package.sh --formats tar first)" >&2; exit 1; }
 for tool in flatpak flatpak-builder; do
   command -v "$tool" >/dev/null || { echo "error: $tool not found (apt install flatpak flatpak-builder)" >&2; exit 1; }
 done
 
-echo "==> Rusty Teams $VERSION Flatpak bundle for $ARCH from $(basename "$TARBALL")"
+echo "==> DreadFaction $VERSION Flatpak bundle for $ARCH from $(basename "$TARBALL")"
 
 WORK="$CARGO_TARGET_DIR/flatpak-bundle"
 rm -rf "$WORK"

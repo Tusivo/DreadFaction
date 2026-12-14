@@ -31,7 +31,7 @@ common:
   quit: Quit
 notice:
   generic_detail: "Something went wrong: %{detail}"
-  refused_org_no_sign_in: "%{name} asks for a sign-in that Rusty Teams cannot show here yet, so your home organization is open"
+  refused_org_no_sign_in: "%{name} asks for a sign-in that DreadFaction cannot show here yet, so your home organization is open"
   refused_org: "Sign-in to %{name} did not finish, so your home organization is open. Switch to %{name} again to retry."
   personal_reaction_unavailable: "Not available on personal Teams Free yet: reaction not sent"
   personal_delete_unavailable: "Not available on personal Teams Free yet: message not deleted"
@@ -86,7 +86,7 @@ settings:
     create_bundle_detail: Scrubbed diagnostics and recent call reports on this computer
     create_bundle_button: Create
     open_issue: GitHub issue
-    open_issue_detail: Opens danieldaeschle/rusty-teams with a pre-filled draft
+    open_issue_detail: Opens tusivo/DreadFaction with a pre-filled draft
     open_issue_button: Open
     copy_summary: Client summary
     copy_summary_detail: Copy the same English block used in the issue
@@ -100,7 +100,6 @@ settings:
     translation: TRANSLATION
     language: LANGUAGE
     regional_format: REGIONAL FORMAT
-    theme: THEME
     app_icon: APP ICON
     appearance_and_sound: APPEARANCE AND SOUND
     sound: SOUND
@@ -193,7 +192,7 @@ settings:
     connected: "Google Calendar connected (%{email})."
     picker_connect_hint: Connect Google in Settings › Calendar
   general:
-    auto_start: Auto-start Teams
+    auto_start: "Auto-start DreadFaction"
     open_in_background: Open application in background
     reopen_last_view: "Reopen where you left off"
     reopen_last_view_detail: "Opens the last chat, channel or view when the app starts. Off starts on Chat. Applies to this organization only"
@@ -244,20 +243,12 @@ settings:
     teams_channels: Teams and channels
     show_preview: Show message preview
   appearance:
-    color_scheme: Color scheme
-    color_scheme_detail: The colors to use for Rusty Teams
-    theme: Theme
-    theme_detail: The theme to use for Teams
-    theme_follow_os: Follow operating system theme
-    theme_light: Light
-    theme_dark: Dark
-    theme_high_contrast: High contrast
     app_icon: App icon
     app_icon_detail_windows: "Shown in the title bar, taskbar and tray. Pinned shortcuts keep the icon of the .exe"
     app_icon_detail: "Shown in the title bar, taskbar and tray"
     language:
       title: Language
-      detail: Language for Rusty Teams and controls
+      detail: Language for DreadFaction and controls
       follow_system: Follow system
     region:
       title: Region
@@ -363,8 +354,8 @@ notify:
   hide_all: Hide all
   more_waiting: "%{count} more waiting"
 install:
-  title: Install Rusty Teams?
-  body: "Put Rusty Teams into %{folder} and add it to the application menu?"
+  title: Install DreadFaction?
+  body: "Put DreadFaction into %{folder} and add it to the application menu?"
   move: Install
   not_now: Not now
   dont_ask: "Don't ask again"
@@ -374,29 +365,29 @@ install:
   menu_title: Application menu
   installed_detail: "Installed in %{folder}"
   other_copy_detail: "Another build is installed in %{folder}"
-  not_installed_detail: Not installed. Install puts Rusty Teams into the application menu
+  not_installed_detail: Not installed. Install puts DreadFaction into the application menu
   replace: Replace with this build
   remove: Remove
   ask_on_start: Ask to install on start
-  updates_title: Updates
-  updates_detail: "%{version}. An installed copy updates itself. Other copies open the release page"
+  updates_title: "Version"
+  updates_detail: "%{version}"
   updates_detail_dev: "%{version}. This build does not look for releases"
   updates_dev_build: This build does not look for releases
   check_now: Check now
   update_checking: Checking for updates...
-  auto_updates: Updates
-  auto_updates_detail: Look for new releases. An installed copy updates itself; other copies open the release page
+  auto_updates: "Automatic updates"
+  auto_updates_detail: "Looks for new releases, installs them and restarts when you are idle"
   update_available_title: Update available
-  update_available_body: "Rusty Teams %{version} is available. You have %{current}."
+  update_available_body: "DreadFaction %{version} is available. You have %{current}."
   update_now: Update
   update_downloading: "Downloading %{version}... %{percent}%"
   hide: Hide
   update_ready_title: Update ready
-  update_ready_body: "%{version} is downloaded. Restart Rusty Teams to finish the update."
+  update_ready_body: "%{version} is downloaded. Restart DreadFaction to finish the update."
   later: Later
   restart_now: Restart now
   open_release: Open release
-  up_to_date: Rusty Teams is up to date
+  up_to_date: DreadFaction is up to date
   update_failed: "Update check failed: %{detail}"
 calls:
   notice:
@@ -713,7 +704,7 @@ agents:
 auth:
   sign_in: Sign in
   splash:
-    starting: Starting Rusty Teams
+    starting: Starting DreadFaction
     signing_in: Signing in
     opening_browser: Opening the browser for sign-in…
     awaiting_browser: Sign in to Teams in the browser window that opened

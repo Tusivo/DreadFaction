@@ -5,9 +5,9 @@ use super::rows::{Choice, ROW_INSET, caption, control_row, radio, select_with_wi
 use crate::active_appearance;
 use crate::active_locale;
 use crate::app_state::AppState;
-use crate::appearance::{AppIcon, ThemeChoice};
+use crate::appearance::AppIcon;
 use crate::i18n::tr;
-use crate::theme::{self, Palette};
+use crate::theme;
 use crate::views::title_bar::app_icon_image;
 use app_base::ui_locale::LocalePreference;
 
@@ -18,7 +18,6 @@ const TILE_RADIUS: f32 = 12.;
 const PREVIEW_HEIGHT: f32 = 96.;
 const PREVIEW_RADIUS: f32 = TILE_RADIUS - TILE_PADDING;
 const PREVIEW_ICON_SIZE: f32 = 48.;
-const THEME_SELECT_WIDTH: f32 = 240.;
 const LANGUAGE_SELECT_WIDTH: f32 = 240.;
 
 fn language_label(pref: LocalePreference) -> String {
@@ -58,19 +57,6 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             })
         })
         .collect();
-    let scheme_tiles = theme::SCHEMES.into_iter().map(|scheme| {
-        let app = app.clone();
-        tile(
-            SharedString::from(format!("settings-color-scheme-{}", scheme.id)),
-            scheme.name,
-            scheme.id == current.color_scheme.id,
-            scheme_preview(scheme.palette(theme::shade())),
-        )
-        .on_click(move |_, _, cx| {
-            let store = app.read(cx).store.clone();
-            active_appearance::set_color_scheme(scheme, &store, cx);
-        })
-    });
     let icon_tiles = AppIcon::ALL.into_iter().map(|icon| {
         let app = app.clone();
         tile(
@@ -88,16 +74,6 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             }
         })
     });
-    let theme_choices = ThemeChoice::ALL
-        .into_iter()
-        .map(|choice| {
-            let app = app.clone();
-            Choice::new(choice.label(), choice == current.theme, move |cx| {
-                let store = app.read(cx).store.clone();
-                active_appearance::set_theme(choice, &store, cx);
-            })
-        })
-        .collect();
     v_flex()
         .w_full()
         .child(caption(&tr("settings.caption.language")))
@@ -114,23 +90,6 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         ))
         .child(caption(tr("settings.caption.regional_format")))
         .children(super::regional::rows(app, cx))
-        .child(caption(tr("settings.caption.theme")))
-        .child(control_row(
-            tr("settings.appearance.theme"),
-            tr("settings.appearance.theme_detail"),
-            select_with_width(
-                "settings-theme",
-                current.theme.label(),
-                THEME_SELECT_WIDTH,
-                false,
-                theme_choices,
-            ),
-        ))
-        .child(choice_group(
-            tr("settings.appearance.color_scheme"),
-            tr("settings.appearance.color_scheme_detail"),
-            scheme_tiles,
-        ))
         .child(caption(tr("settings.caption.app_icon")))
         .child(choice_group(
             tr("settings.appearance.app_icon"),
@@ -196,52 +155,6 @@ fn preview_frame(background: Hsla) -> Div {
         .rounded(px(PREVIEW_RADIUS))
         .overflow_hidden()
         .bg(background)
-}
-
-fn scheme_preview(palette: &Palette) -> Div {
-    let fill = |hex: u32| theme::color(hex);
-    let bubble = |hex: u32, width: f32| div().w(px(width)).h(px(12.)).rounded(px(6.)).bg(fill(hex));
-    preview_frame(fill(palette.background)).child(
-        h_flex()
-            .size_full()
-            .p(px(6.))
-            .gap(px(6.))
-            .child(
-                v_flex()
-                    .w(px(14.))
-                    .h_full()
-                    .gap(px(4.))
-                    .items_center()
-                    .child(
-                        div()
-                            .size(px(10.))
-                            .rounded(px(3.))
-                            .bg(fill(palette.surface_raised)),
-                    )
-                    .child(div().size(px(10.)).rounded(px(3.)).bg(fill(palette.accent))),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .h_full()
-                    .p(px(8.))
-                    .gap(px(6.))
-                    .rounded(px(6.))
-                    .bg(fill(palette.surface))
-                    .child(h_flex().child(bubble(palette.bubble_other, 64.)))
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .child(bubble(palette.bubble_own, 52.)),
-                    )
-                    .child(h_flex().child(bubble(palette.bubble_other, 40.)))
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .child(div().size(px(12.)).rounded_full().bg(fill(palette.accent))),
-                    ),
-            ),
-    )
 }
 
 fn icon_preview(icon: AppIcon) -> Div {

@@ -479,7 +479,7 @@ async fn lists_all_fourteen_tools_and_marks_reads_read_only() {
         ]
     );
     let info = client.peer_info().unwrap();
-    assert_eq!(info.server_info.as_ref().unwrap().name, "rusty-teams");
+    assert_eq!(info.server_info.as_ref().unwrap().name, "dreadfaction");
 }
 
 #[tokio::test]

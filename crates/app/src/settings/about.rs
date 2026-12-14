@@ -9,7 +9,7 @@ pub fn render() -> Div {
     let copied = build_id.to_owned();
     v_flex()
         .w_full()
-        .child(caption("RUSTY TEAMS"))
+        .child(caption("DREADFACTION"))
         .child(control_row(
             "Version",
             format::short_version(build_id, env!("CARGO_PKG_VERSION")),

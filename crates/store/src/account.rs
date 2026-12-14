@@ -96,7 +96,7 @@ pub fn project_dirs() -> Option<ProjectDirs> {
     named_dirs(base, account)
 }
 
-/// Moves this account's folders from the old product name (`ms-teams-linux`) to `RustyTeams`.
+/// Moves this account's folders from the old product name (`ms-teams-linux`) to `DreadFaction`.
 /// Runs before anything resolves a path, and only while no other instance of the account runs.
 /// A folder that cannot move (another process holds a file in it) keeps the old name for this
 /// run; the next start tries again.
@@ -245,7 +245,7 @@ mod tests {
 
     #[test]
     fn without_an_account_names_and_ports_stay_the_default() {
-        assert_eq!(scoped_for("rusty-teams", None), "rusty-teams");
+        assert_eq!(scoped_for("dreadfaction", None), "dreadfaction");
         assert_eq!(ports_for(9222, None), [9222]);
     }
 
@@ -261,7 +261,10 @@ mod tests {
 
     #[test]
     fn an_account_suffixes_names() {
-        assert_eq!(scoped_for("rusty-teams", Some("work")), "rusty-teams-work");
+        assert_eq!(
+            scoped_for("dreadfaction", Some("work")),
+            "dreadfaction-work"
+        );
     }
 
     #[test]
@@ -352,7 +355,7 @@ mod tests {
                     .file_name()
                     .unwrap()
                     .to_string_lossy()
-                    .eq_ignore_ascii_case("RustyTeams-work")
+                    .eq_ignore_ascii_case("DreadFaction-work")
             );
             assert_eq!(old.parent(), current.parent());
         }
@@ -382,7 +385,7 @@ mod tests {
         let work = named_dirs(DATA_DIR_NAME, Some("work")).expect("home directory");
         let as_default = |path: &std::path::Path| {
             path.to_string_lossy()
-                .replace("RustyTeams-work", "RustyTeams")
+                .replace("DreadFaction-work", "DreadFaction")
                 .replace("rustyteams-work", "rustyteams")
         };
         for (work, default) in [

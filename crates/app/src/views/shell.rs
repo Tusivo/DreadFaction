@@ -268,7 +268,6 @@ pub struct AppShell {
     _agent_subscription: Option<Subscription>,
     _escape_observation: Subscription,
     _activation_observation: Subscription,
-    _appearance_observation: Subscription,
 }
 
 fn covers_conversation(tab: SidebarTab) -> bool {
@@ -516,9 +515,6 @@ impl AppShell {
                     .update(cx, |state, cx| state.escape_call_fullscreen(cx));
             }
         });
-        let appearance_observation = cx.observe_window_appearance(window, |_, window, cx| {
-            crate::active_appearance::system_appearance_changed(window.appearance(), cx);
-        });
         let activation_observation = cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 this.state
@@ -585,7 +581,6 @@ impl AppShell {
             _agent_subscription: agent_subscription,
             _escape_observation: escape_observation,
             _activation_observation: activation_observation,
-            _appearance_observation: appearance_observation,
         };
         shell.starting_hidden = !reopened
             && shell

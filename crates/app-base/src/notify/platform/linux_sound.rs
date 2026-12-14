@@ -321,7 +321,7 @@ fn pulse_sinks() -> Option<Vec<PulseSink>> {
     use libpulse_binding::mainloop::standard::Mainloop;
 
     let mut mainloop = Mainloop::new()?;
-    let mut context = Context::new(&mainloop, "rusty-teams")?;
+    let mut context = Context::new(&mainloop, "dreadfaction")?;
     context.connect(None, FlagSet::NOAUTOSPAWN, None).ok()?;
     let deadline = std::time::Instant::now() + Duration::from_millis(400);
     loop {
@@ -393,7 +393,7 @@ fn play_on_pulse(
     }
     let simple = Simple::new(
         None,
-        "rusty-teams",
+        "dreadfaction",
         Direction::Playback,
         Some(sink_name),
         "call tone",

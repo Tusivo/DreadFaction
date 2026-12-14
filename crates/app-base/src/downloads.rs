@@ -8,9 +8,9 @@ const PART_SUFFIX: &str = ".part";
 const PART_OVERHEAD: usize = 1 + 6 + PART_SUFFIX.len();
 const MAX_NAME_BYTES: usize = 255;
 const MAX_EXTENSION_BYTES: usize = 32;
-const DEMO_DIRECTORY: &str = "rusty-teams-demo";
+const DEMO_DIRECTORY: &str = "dreadfaction-demo";
 const ASK_KEY: &str = "ask_where_to_save_files";
-const DEMO_CONTENT: &[u8] = b"Rusty Teams demo file\n";
+const DEMO_CONTENT: &[u8] = b"DreadFaction demo file\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DownloadState {

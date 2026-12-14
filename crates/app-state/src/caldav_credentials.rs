@@ -1,6 +1,6 @@
 //! OS keyring storage for CalDAV app passwords (ADR 0019).
 
-const SERVICE: &str = "rusty-teams.caldav";
+const SERVICE: &str = "dreadfaction.caldav";
 
 pub fn store_password(account_id: &str, password: &str) -> Result<(), String> {
     let entry = keyring::Entry::new(SERVICE, account_id).map_err(|e| e.to_string())?;
