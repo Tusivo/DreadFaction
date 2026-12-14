@@ -12,11 +12,20 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 90
-    env:
-      # Optional repository variable. With it set, the app only installs signed updates.
-      TEAMS_RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v6
+
+      # Fail now rather than after the long build.
+      - name: Check the signing secret
+        shell: bash
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          public="$(printf '%s\n' "$RELEASE_SIGNING_KEY" | openssl pkey -pubout -outform DER | tail -c 32 | base64)"
+          if [ "$public" != "$(tr -d '\r\n' < release-public-key.txt)" ]; then
+            echo "The RELEASE_SIGNING_KEY secret is missing or does not match release-public-key.txt" >&2
+            exit 1
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -29,13 +38,11 @@ jobs:
           }
 
       - name: Sign
-        if: env.TEAMS_RELEASE_PUBLIC_KEY != ''
         shell: bash
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          test -n "$RELEASE_SIGNING_KEY"
           key="$(mktemp)"
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$RELEASE_SIGNING_KEY" > "$key"

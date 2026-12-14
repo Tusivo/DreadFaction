@@ -47,6 +47,10 @@ Rust (stable, MSVC), Visual Studio Build Tools with a Windows SDK, and git:
 pwsh scripts/build-windows.ps1
 ```
 
+Releases are signed: the app installs an update only when its `.sig` matches
+[release-public-key.txt](release-public-key.txt). The release workflow signs with the
+`RELEASE_SIGNING_KEY` repository secret.
+
 The exe lands in `target\dist`. `teams.exe --demo` (in `target\release`) opens the app with
 made-up data and no account.
 

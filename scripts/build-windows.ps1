@@ -1,7 +1,7 @@
 # Builds the standalone Windows exe into target\dist. .github/workflows/release.yml runs this too.
 # Needs: rustup (stable, MSVC), Visual Studio Build Tools with a Windows SDK, git.
 # Usage:  pwsh scripts/build-windows.ps1
-# Set TEAMS_RELEASE_PUBLIC_KEY (base64 Ed25519) to make the app refuse unsigned updates.
+# The app only installs updates signed by the private half of release-public-key.txt.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
@@ -10,6 +10,8 @@ Set-Location $root
 function Invoke-Checked([string] $what) {
     if ($LASTEXITCODE -ne 0) { throw "$what failed with exit code $LASTEXITCODE" }
 }
+
+$env:TEAMS_RELEASE_PUBLIC_KEY = (Get-Content -Raw (Join-Path $root 'release-public-key.txt')).Trim()
 
 # gpui-pre-windows with the patches from scripts/gpui-windows-patches.
 $metadata = cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json -AsHashtable
