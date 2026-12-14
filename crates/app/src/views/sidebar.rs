@@ -24,6 +24,7 @@ use super::create_channel_dialog::open_create_channel_dialog;
 use super::last_views::LastViews;
 use super::scroll_edge::{scroll_offset, with_top_edge};
 use super::section_dialog::{SectionNameTarget, open_section_name_dialog};
+use super::status_tip::status_tooltip;
 use super::widgets::{count_badge, icon, menu_icon, page_header, symbol, unread_marker};
 use crate::app_state::{AppEvent, AppState, QuickView, Selection};
 use crate::channel_menu::{
@@ -1112,6 +1113,15 @@ impl SidebarView {
         let avatar = spec_avatar(directory, &item.avatar, avatar_size, ring);
         let avatar = match presence {
             Some(kind) => with_presence(avatar, kind, avatar_size, ring).into_any_element(),
+            None => avatar,
+        };
+        let avatar = match &item.presence_user {
+            Some(user_id) => div()
+                .id(SharedString::from(format!("chat-avatar-{}", item.id)))
+                .flex_none()
+                .tooltip(status_tooltip(user_id.clone()))
+                .child(avatar)
+                .into_any_element(),
             None => avatar,
         };
         let name = div()

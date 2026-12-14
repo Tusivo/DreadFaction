@@ -102,6 +102,7 @@ pub mod skin_tone_choices;
 pub mod splash;
 pub mod status_menu;
 pub mod status_message_dialog;
+pub mod status_tip;
 pub mod switcher;
 mod switcher_server;
 pub(crate) mod text_viewer;

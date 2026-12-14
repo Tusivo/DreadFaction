@@ -12,9 +12,10 @@ use teams_core::{OrgPerson, PROFILE_LINK_PREFIX, PersonProfile, WorkLocationKind
 use super::avatar::{person_avatar, with_presence};
 use super::new_chat::Pick;
 use super::new_meeting_dialog::open_new_meeting_with;
+use super::status_tip::{shown_status, status_tooltip};
 use super::widgets::icon;
 use crate::app_state::{AppHandle, AppState};
-use crate::data::{Presence, PresenceKind, presence_kind_of};
+use crate::data::Presence;
 use crate::people::resolve_names;
 use crate::presence_follow::{NOTIFY_WHEN_AVAILABLE, TURN_OFF_NOTIFICATIONS};
 use crate::profile_model::{
@@ -94,10 +95,13 @@ pub fn opens_profile(element: Stateful<Div>, user_id: Option<&str>) -> Stateful<
     match user_id {
         Some(user_id) => {
             let user_id = user_id.to_owned();
-            element.cursor_pointer().on_click(move |event, _, cx| {
-                cx.stop_propagation();
-                open_profile(&user_id, event.position(), cx)
-            })
+            element
+                .cursor_pointer()
+                .tooltip(status_tooltip(user_id.clone()))
+                .on_click(move |event, _, cx| {
+                    cx.stop_propagation();
+                    open_profile(&user_id, event.position(), cx)
+                })
         }
         None => element,
     }
@@ -199,12 +203,7 @@ impl ProfileCard {
     }
 
     fn presence(&self, profile: Option<&PersonProfile>, cx: &App) -> Presence {
-        let directory = self.app.read(cx).directory.presence_of(&self.user_id);
-        match (directory, profile.and_then(|profile| profile.availability)) {
-            (Presence::Live(kind), _) if kind != PresenceKind::Unknown => directory,
-            (_, Some(availability)) => Presence::Live(presence_kind_of(availability)),
-            _ => directory,
-        }
+        shown_status(&self.app.read(cx).directory, &self.user_id, profile)
     }
 
     fn header(&self, profile: Option<&PersonProfile>, failed: bool, cx: &App) -> Div {
