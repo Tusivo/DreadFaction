@@ -167,6 +167,9 @@ pub struct AppState {
     pub last_sync: Option<DateTime<Utc>>,
     pub mode: Mode,
     pub directory: Directory,
+    /// The chat list width the user dragged to.
+    pub sidebar_width: f32,
+    pub(crate) sidebar_width_unsaved: bool,
     pub collapsed: HashSet<String>,
     pub expanded_lists: HashSet<String>,
     pub start_on_channels: bool,
@@ -373,6 +376,8 @@ impl AppState {
             last_sync: None,
             mode,
             directory: Directory::default(),
+            sidebar_width: app_ui_kit::layout::SIDEBAR_WIDTH,
+            sidebar_width_unsaved: false,
             collapsed: HashSet::new(),
             expanded_lists: HashSet::new(),
             start_on_channels: false,
@@ -486,6 +491,7 @@ impl AppState {
         state.local_previews = load_local_previews(&state.store);
         state.followed_presence = crate::presence_follow::load_followed(&state.store);
         state.collapsed = state.load_collapsed();
+        state.sidebar_width = crate::sidebar_width::load(&state.store);
         state.call_share_sound = crate::call::load_share_sound(&state.store);
         state.call_share_motion =
             crate::call::load_flag(&state.store, crate::call::SHARE_MOTION_META_KEY);

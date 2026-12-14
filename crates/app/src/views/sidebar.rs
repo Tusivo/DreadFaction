@@ -21,10 +21,10 @@ use super::avatar::{spec_avatar, team_avatar, with_presence};
 use super::channel_admin_dialogs::{confirm_delete_channel, open_edit_channel_dialog};
 use super::chat_menu::{ChatMenuTarget, MenuContext, chat_menu};
 use super::create_channel_dialog::open_create_channel_dialog;
+use super::hover_card::hovers_profile;
 use super::last_views::LastViews;
 use super::scroll_edge::{scroll_offset, with_top_edge};
 use super::section_dialog::{SectionNameTarget, open_section_name_dialog};
-use super::status_tip::status_tooltip;
 use super::widgets::{count_badge, icon, menu_icon, page_header, symbol, unread_marker};
 use crate::app_state::{AppEvent, AppState, QuickView, Selection};
 use crate::channel_menu::{
@@ -46,7 +46,6 @@ use crate::sidebar_model::{
     team_name_style, visible_channel_ids, wants_older_chats,
 };
 use crate::theme;
-use app_ui_kit::layout::SIDEBAR_WIDTH;
 use gpui_kit::component::input::InputState;
 
 pub(crate) mod channel_filter_bar;
@@ -54,10 +53,10 @@ pub(crate) mod chat_filter_bar;
 
 pub const SIDEBAR_SCROLL_DIVIDER: &str = "shell/islands/sidebar/divider-scroll";
 const COLLAPSED_TEAMS_META_KEY: &str = "sidebar_collapsed_teams";
-const ROW_MORE_TOP: f32 = 6.;
+const ROW_MORE_TOP: f32 = 4.;
 const ROW_MORE_RIGHT: f32 = 6.;
 const SECTION_HEIGHT: f32 = 30.;
-const SECTION_GAP: f32 = 4.;
+const SECTION_GAP: f32 = 2.;
 const QUICK_VIEWS_SECTION_ID: &str = "quick-views";
 const QUICK_ICON_SIZE: f32 = 18.;
 const QUICK_VIEWS: [(QuickView, &str); 3] = [
@@ -75,7 +74,13 @@ fn quick_view_selector(view: QuickView) -> String {
 }
 
 const HINT_HEIGHT: f32 = 26.;
-const SEE_MORE_HEIGHT: f32 = 28.;
+const SEE_MORE_HEIGHT: f32 = 26.;
+/// Space inside a row, between its edge, the picture and the text.
+const ROW_PADDING: f32 = 8.;
+const ROW_TEXT_GAP: f32 = 8.;
+const NAME_LINE_HEIGHT: f32 = 16.;
+const PREVIEW_LINE_HEIGHT: f32 = 15.;
+const TIME_TEXT: f32 = 10.5;
 const FALLBACK_VIEWPORT: f32 = 900.;
 const VIEWPORT_MARGIN: f32 = 300.;
 const TEAM_ICON_SIZE: f32 = 20.;
@@ -123,14 +128,14 @@ impl RowSizes {
         }
         RowSizes {
             single_line: !previews,
-            chat: if previews { 68. } else { 48. },
-            avatar: if previews { 44. } else { 32. },
-            name_text: 14.5,
-            preview_text: 13.,
-            pinned_channel: 60.,
-            team: 44.,
-            channel: 38.,
-            quick: 38.,
+            chat: if previews { 44. } else { 36. },
+            avatar: if previews { 32. } else { 28. },
+            name_text: 13.,
+            preview_text: 11.5,
+            pinned_channel: 48.,
+            team: 36.,
+            channel: 32.,
+            quick: 32.,
         }
     }
 }
@@ -443,14 +448,14 @@ fn preview_text(preview: &Preview) -> Option<(String, bool)> {
     }
 }
 
-fn local_preview_row(preview: &LocalPreview, color: Hsla) -> Div {
+fn local_preview_row(preview: &LocalPreview, color: Hsla, text_size: f32) -> Div {
     let row = h_flex()
         .flex_1()
         .min_w_0()
         .overflow_hidden()
         .gap(px(4.))
         .items_center()
-        .text_size(px(12.5))
+        .text_size(px(text_size))
         .text_color(color);
     match preview {
         LocalPreview::Draft(text) => row
@@ -841,8 +846,8 @@ impl SidebarView {
             .mx(px(6.))
             .h(px(self.rows.chat))
             .flex_none()
-            .px(px(10.))
-            .gap(px(12.))
+            .px(px(ROW_PADDING))
+            .gap(px(ROW_TEXT_GAP))
             .items_center()
             .rounded(px(8.))
             .bg(theme::surface_raised())
@@ -861,18 +866,19 @@ impl SidebarView {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(2.))
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(14.))
+                            .text_size(px(self.rows.name_text))
+                            .line_height(px(NAME_LINE_HEIGHT))
                             .text_color(theme::text())
                             .child(tr("sidebar.new_chat")),
                     )
                     .child(
                         div()
                             .truncate()
-                            .text_size(px(12.5))
+                            .text_size(px(self.rows.preview_text))
+                            .line_height(px(PREVIEW_LINE_HEIGHT))
                             .text_color(theme::text_muted())
                             .child(tr("sidebar.draft")),
                     ),
@@ -893,7 +899,7 @@ impl SidebarView {
             .h(px(SECTION_HEIGHT))
             .mt(px(SECTION_GAP))
             .mx(px(6.))
-            .px(px(10.))
+            .px(px(ROW_PADDING))
             .gap(px(6.))
             .items_center()
             .rounded(px(6.))
@@ -958,7 +964,7 @@ impl SidebarView {
             .flex_none()
             .mt(px(SECTION_GAP))
             .mx(px(6.))
-            .px(px(10.))
+            .px(px(ROW_PADDING))
             .gap(px(6.))
             .items_center()
             .rounded(px(6.))
@@ -1042,8 +1048,8 @@ impl SidebarView {
             .h(px(self.rows.quick))
             .flex_none()
             .mx(px(6.))
-            .px(px(10.))
-            .gap(px(10.))
+            .px(px(ROW_PADDING))
+            .gap(px(ROW_TEXT_GAP))
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
@@ -1074,7 +1080,7 @@ impl SidebarView {
         div()
             .id(SharedString::from(format!("see-more-{}", section.id)))
             .mx(px(6.))
-            .pl(px(10. + self.rows.avatar + 12.))
+            .pl(px(ROW_PADDING + self.rows.avatar + ROW_TEXT_GAP))
             .h(px(SEE_MORE_HEIGHT))
             .flex()
             .items_center()
@@ -1119,7 +1125,11 @@ impl SidebarView {
             Some(user_id) => div()
                 .id(SharedString::from(format!("chat-avatar-{}", item.id)))
                 .flex_none()
-                .tooltip(status_tooltip(user_id.clone()))
+                .debug_selector({
+                    let user_id = user_id.clone();
+                    move || format!("chat-avatar/{user_id}")
+                })
+                .map(|element| hovers_profile(element, user_id))
                 .child(avatar)
                 .into_any_element(),
             None => avatar,
@@ -1129,6 +1139,7 @@ impl SidebarView {
             .min_w_0()
             .truncate()
             .text_size(px(self.rows.name_text))
+            .line_height(px(NAME_LINE_HEIGHT))
             .font_weight(if unread {
                 FontWeight::BOLD
             } else {
@@ -1141,7 +1152,7 @@ impl SidebarView {
             .flex_none()
             .gap(px(4.))
             .items_center()
-            .text_size(px(11.))
+            .text_size(px(TIME_TEXT))
             .text_color(if unread {
                 theme::accent_text()
             } else {
@@ -1183,7 +1194,11 @@ impl SidebarView {
                 theme::text_muted()
             };
             let preview = match local_preview {
-                Some(local) => Some(local_preview_row(local, preview_color)),
+                Some(local) => Some(local_preview_row(
+                    local,
+                    preview_color,
+                    self.rows.preview_text,
+                )),
                 None => preview_text(&item.preview).map(|(text, italic)| {
                     h_flex()
                         .flex_1()
@@ -1200,11 +1215,11 @@ impl SidebarView {
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(px(4.))
                 .child(title)
                 .child(
                     h_flex()
-                        .h(px(20.))
+                        .h(px(PREVIEW_LINE_HEIGHT))
+                        .line_height(px(PREVIEW_LINE_HEIGHT))
                         .gap(px(8.))
                         .items_center()
                         .child(preview.unwrap_or_else(|| div().flex_1()))
@@ -1261,8 +1276,8 @@ impl SidebarView {
             .mx(px(6.))
             .h(px(self.rows.chat))
             .flex_none()
-            .px(px(10.))
-            .gap(px(12.))
+            .px(px(ROW_PADDING))
+            .gap(px(ROW_TEXT_GAP))
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
@@ -1446,7 +1461,7 @@ impl SidebarView {
             list = with_spacer(list, &mut skipped_height);
             list = list.child(
                 div()
-                    .pl(px(16. + self.rows.avatar + 12.))
+                    .pl(px(6. + ROW_PADDING + self.rows.avatar + ROW_TEXT_GAP))
                     .h(px(SEE_MORE_HEIGHT))
                     .flex()
                     .items_center()
@@ -2379,7 +2394,7 @@ impl Render for SidebarView {
         };
         v_flex()
             .debug_selector(|| "shell/islands/sidebar".into())
-            .w(px(SIDEBAR_WIDTH))
+            .w(px(self.state.read(cx).sidebar_width))
             .h_full()
             .flex_none()
             .bg(theme::surface())

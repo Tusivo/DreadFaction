@@ -17,6 +17,7 @@ use super::connection_banner::render_connection_banner;
 use super::conversation::{ConversationView, hosted_conversation};
 use super::dialog_overlay::render_task_dialog;
 use super::forward_dialog::{ForwardDialog, ForwardDialogEvent};
+use super::hover_card::HoverCard;
 use super::lightbox::Lightbox;
 use super::manage_team_page::ManageTeamPage;
 use super::notice_toast::NoticeToasts;
@@ -34,6 +35,7 @@ use super::shortcuts::{
 };
 use super::shortcuts_dialog::{ShortcutsDialog, ShortcutsDialogEvent};
 use super::sidebar::{SidebarEvent, SidebarTab, SidebarView};
+use super::sidebar_resize;
 use super::splash::{self, Phase, Splash, StartupFacts};
 use super::status_menu::{own_status_button, settings_more_button};
 use super::status_message_dialog::{StatusMessageDialog, StatusMessageDialogEvent};
@@ -54,7 +56,7 @@ use crate::theme;
 use crate::updater::{self, IdleInputs, UpdateStatus};
 use crate::user_activity::{self, UserInput};
 use crate::window_corners::WindowCorners as _;
-use app_ui_kit::layout::{ISLAND_GAP, SIDEBAR_WIDTH};
+use app_ui_kit::layout::ISLAND_GAP;
 use app_ui_kit::render::hooks::RenderHooks;
 use gpui_kit::prelude::FluentBuilder as _;
 
@@ -242,6 +244,8 @@ pub struct AppShell {
     shortcuts_dialog: Option<Entity<ShortcutsDialog>>,
     settings_dialog: Option<Entity<SettingsDialog>>,
     profile_card: Option<Entity<ProfileCard>>,
+    wheel_travel: super::wheel_zoom::Travel,
+    hover_card: Entity<HoverCard>,
     focus_handle: FocusHandle,
     open_target: Option<OpenTarget>,
     /// The view of the last run this window opened with.
@@ -505,6 +509,7 @@ impl AppShell {
             .mode
             .needs_email_prompt
             .then(|| cx.new(|cx| ColdStartEmailPrompt::new(state.clone(), window, cx)));
+        let hover_card = cx.new(|cx| HoverCard::new(state.clone(), cx));
         let mut shell = AppShell {
             state,
             rail,
@@ -527,6 +532,8 @@ impl AppShell {
             shortcuts_dialog: None,
             settings_dialog: None,
             profile_card: None,
+            wheel_travel: Default::default(),
+            hover_card,
             focus_handle,
             open_target,
             restored_view: None,
@@ -660,8 +667,9 @@ impl AppShell {
             send_in_flight: conversation.send_in_flight(),
             in_call: self.state.read(cx).call.is_some(),
         });
-        // On Linux only the user restarts: the update dialog or the title bar button.
-        if idle && cfg!(not(target_os = "linux")) {
+        // On Linux only the user restarts: the update dialog or the title bar button. So does an
+        // installed copy, where Windows asks for permission first.
+        if idle && cfg!(not(target_os = "linux")) && !paths.needs_elevation {
             self.restart_into_update(cx);
         }
     }
@@ -695,6 +703,9 @@ impl AppShell {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(()) => cx.quit(),
+                    Err(message) if message == updater::ELEVATION_DECLINED => {
+                        this.update = UpdateStatus::Ready;
+                    }
                     Err(message) => this.update = UpdateStatus::Failed(message),
                 }
                 cx.notify();
@@ -1033,6 +1044,8 @@ impl AppShell {
             return;
         };
         self.close_lightbox(window, cx);
+        self.hover_card
+            .update(cx, |card, cx| card.close(window, cx));
         if let Some(card) = &self.profile_card {
             card.update(cx, |card, cx| {
                 card.move_to(request.user_id, request.anchor, window, cx)
@@ -1044,7 +1057,10 @@ impl AppShell {
         cx.subscribe_in(
             &card,
             window,
-            |this, _, _: &ProfileCardEvent, window, cx| {
+            |this, _, event: &ProfileCardEvent, window, cx| {
+                if !matches!(event, ProfileCardEvent::Close) {
+                    return;
+                }
                 this.profile_card = None;
                 gpui_kit::component::set_overlay_text_selection_scope(None, window, cx);
                 this.restore_focus(window, cx);
@@ -1244,8 +1260,11 @@ impl AppShell {
         calls_open: bool,
         manage_team_open: bool,
         cx: &App,
-    ) -> Div {
+    ) -> Stateful<Div> {
+        let sidebar_width = self.state.read(cx).sidebar_width;
         h_flex()
+            .id("shell-islands")
+            .relative()
             .debug_selector(|| "shell/islands".into())
             .flex_1()
             .min_h_0()
@@ -1259,7 +1278,7 @@ impl AppShell {
                     group.child(
                         self.sidebar.clone().cached(
                             StyleRefinement::default()
-                                .w(px(SIDEBAR_WIDTH))
+                                .w(px(sidebar_width))
                                 .h_full()
                                 .flex_none(),
                         ),
@@ -1288,6 +1307,9 @@ impl AppShell {
                     .cached(StyleRefinement::default().flex_1().min_w_0().h_full())
                     .into_any_element(),
                 _ => hosted_conversation(self.conversation.clone(), cx).into_any_element(),
+            })
+            .map(|islands| {
+                sidebar_resize::attach(islands, &self.state, show_sidebar, sidebar_width)
             })
     }
 }
@@ -1603,6 +1625,11 @@ impl Render for AppShell {
             .text_color(theme::text())
             .text_size(px(14.))
             .child(crate::frame_log::probe("first"))
+            .child(super::wheel_zoom::probe(
+                self.state.clone(),
+                self.wheel_travel.clone(),
+                self.lightbox.is_some(),
+            ))
             .child(user_activity::input_probe(self.user_input.clone()))
             .child(app_ui_kit::long_press::long_press_right_click())
             .child(
@@ -1634,12 +1661,13 @@ impl Render for AppShell {
             .children(self.calendar_event_peek.clone())
             .children(self.shortcuts_dialog.clone())
             .children(self.settings_dialog.clone())
+            .child(self.hover_card.clone())
             .children(self.profile_card.clone())
             .child(crate::frame_log::probe("last"))
     }
 }
 
-fn rising_in(islands: Div, splash: &Splash, cx: &App) -> AnyElement {
+fn rising_in(islands: Stateful<Div>, splash: &Splash, cx: &App) -> AnyElement {
     if splash.content_rising().is_none() || cx.reduce_motion() {
         return islands.into_any_element();
     }

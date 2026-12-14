@@ -1,4 +1,5 @@
-# Builds the standalone Windows exe into target\dist. .github/workflows/release.yml runs this too.
+# Builds the standalone Windows exe into target\dist, and the installer when Inno Setup 6 is there.
+# .github/workflows/release.yml runs this too.
 # Needs: rustup (stable, MSVC), Visual Studio Build Tools with a Windows SDK, git.
 # Usage:  pwsh scripts/build-windows.ps1
 # The app only installs updates signed by the private half of release-public-key.txt.
@@ -51,3 +52,17 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 $exe = Join-Path $dist "DreadFaction-$version-windows-amd64.exe"
 Copy-Item -Force (Join-Path $root 'target\release\teams.exe') $exe
 Get-Item $exe | Select-Object FullName, Length
+
+$iscc = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, (Join-Path $env:LOCALAPPDATA 'Programs')) |
+    Where-Object { $_ } |
+    ForEach-Object { Join-Path $_ 'Inno Setup 6\ISCC.exe' } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+if ($iscc) {
+    & $iscc /Qp "/DAppVersion=$version" "/DSourceExe=$exe" (Join-Path $root 'scripts\installer.iss')
+    Invoke-Checked 'installer'
+} elseif ($env:CI) {
+    throw 'Inno Setup 6 is missing, so there is no installer'
+} else {
+    Write-Host 'Inno Setup 6 not found: no installer built'
+}

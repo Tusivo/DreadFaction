@@ -29,12 +29,22 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+
       - name: Build
         shell: pwsh
         run: |
           ./scripts/build-windows.ps1
           if (-not (Test-Path "target/dist/DreadFaction-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-amd64.exe")) {
             throw "Tag $env:GITHUB_REF_NAME does not match the version in Cargo.toml"
+          }
+          if (-not (Test-Path "target/dist/DreadFaction-Setup-$($env:GITHUB_REF_NAME.TrimStart('v')).exe")) {
+            throw "The installer was not built"
           }
 
       - name: Sign

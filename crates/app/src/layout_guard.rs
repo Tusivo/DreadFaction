@@ -1395,6 +1395,86 @@ mod frames {
     }
 
     #[gpui_kit::test]
+    fn the_chat_list_resizes_by_its_edge_and_ctrl_wheel_zooms(cx: &mut TestAppContext) {
+        let (handle, app) = mount(cx);
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.simulate_resize(size(px(1280.), px(800.)));
+        collect(&mut visual, None);
+        let width = |visual: &mut VisualTestContext| {
+            let list = visual.debug_bounds("shell/islands/sidebar");
+            f32::from(list.expect("chat list").size.width)
+        };
+        assert_eq!(width(&mut visual), 300.);
+
+        let grip = visual
+            .debug_bounds("shell/sidebar-resize")
+            .expect("resize handle")
+            .center();
+        let to = point(grip.x + px(120.), grip.y);
+        visual.simulate_mouse_down(grip, MouseButton::Left, Default::default());
+        visual.simulate_mouse_move(
+            grip + point(px(8.), px(0.)),
+            MouseButton::Left,
+            Default::default(),
+        );
+        visual.simulate_mouse_move(to, MouseButton::Left, Default::default());
+        visual.simulate_mouse_up(to, MouseButton::Left, Default::default());
+        collect(&mut visual, None);
+        assert!(
+            (width(&mut visual) - 420.).abs() <= 3.,
+            "{}",
+            width(&mut visual)
+        );
+
+        let zoom = |visual: &mut VisualTestContext| {
+            visual.update(|_, cx| crate::active_appearance::current(cx).zoom)
+        };
+        let before = zoom(&mut visual);
+        visual.simulate_event(gpui_kit::ScrollWheelEvent {
+            position: point(px(700.), px(400.)),
+            delta: gpui_kit::ScrollDelta::Lines(point(0., 3.)),
+            modifiers: gpui_kit::Modifiers::control(),
+            ..Default::default()
+        });
+        assert!(zoom(&mut visual) > before);
+        let _ = app;
+    }
+
+    #[gpui_kit::test]
+    fn a_resting_pointer_opens_the_card_and_leaving_closes_it(cx: &mut TestAppContext) {
+        let (handle, app) = mount(cx);
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.simulate_resize(size(px(1280.), px(800.)));
+        visual.update(|_, cx| {
+            app.update(cx, |state, _| {
+                // `fetching` keeps the demo loader, which runs on its own thread, out of the test.
+                let entry = state.profiles.entry("demo-mara".to_owned()).or_default();
+                entry.fetching = true;
+                let profile = crate::demo_profiles::profile("demo-mara").unwrap();
+                entry.profile = Some(Arc::new(profile));
+            })
+        });
+        collect(&mut visual, None);
+        let avatar = visual
+            .debug_bounds("chat-avatar/demo-mara")
+            .expect("Mara's picture in the list")
+            .center();
+        visual.simulate_mouse_move(avatar, None, Default::default());
+        visual
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(600));
+        collect(&mut visual, None);
+        assert!(visual.debug_bounds("profile-card/hover").is_some());
+
+        visual.simulate_mouse_move(point(px(1200.), px(100.)), None, Default::default());
+        visual
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        collect(&mut visual, None);
+        assert!(visual.debug_bounds("profile-card/hover").is_none());
+    }
+
+    #[gpui_kit::test]
     fn own_avatar_matches_the_teams_me_control(cx: &mut TestAppContext) {
         let (handle, _) = mount(cx);
         let mut visual = VisualTestContext::from_window(handle, cx);

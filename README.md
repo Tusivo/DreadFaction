@@ -41,6 +41,8 @@ A native Microsoft Teams chat client written in Rust, with one all-black AMOLED 
 
 - One-to-one chats, group chats, teams and channels with posts and threads
 - Pins, folders, favourites, saved messages, unread tracking and chat list filters
+- A chat list you can drag wider or narrower
+- A profile card when you point at someone: status, last seen, contact details and a quick message
 - Reactions, replies, forwarding, editing and translation of messages
 - Search over chats, people and channels, backed by a local cache
 
@@ -94,12 +96,14 @@ Work and school accounts get all of the above. Personal Microsoft accounts get c
 You need Windows and the Microsoft Edge WebView2 runtime, which Windows 11 includes. The app
 uses it for signing in.
 
-1. Download `DreadFaction-<version>-windows-amd64.exe` from
-   [Releases](https://github.com/tusivo/DreadFaction/releases/latest).
-2. Put it in any folder you can write to. There is no installer.
-3. Run it and sign in with your Microsoft account.
+There are two downloads on [Releases](https://github.com/tusivo/DreadFaction/releases/latest):
 
-Windows may show a SmartScreen warning, because the exe has no Windows code-signing
+- **Installer:** `DreadFaction-Setup-<version>.exe` installs into Program Files, adds a Start
+  menu entry and can be removed under **Settings → Apps**. Windows asks for administrator
+  permission.
+- **Portable:** `DreadFaction-<version>-windows-amd64.exe` runs from any folder you can write to.
+
+Windows may show a SmartScreen warning, because neither has a Windows code-signing
 certificate. Choose **More info**, then **Run anyway**.
 
 To try it without an account, start it with made-up data:
@@ -113,6 +117,9 @@ To try it without an account, start it with made-up data:
 The app looks for a new release shortly after it starts and every six hours after that. It
 installs one only when you are idle: the window is in the background, nothing is typed or
 sending, and you are not in a call. Then it restarts.
+
+An installed copy downloads the same way, but waits for you: click the update button in the
+title bar, and Windows asks for permission to change Program Files.
 
 **Settings → General** has a *Check now* button and a switch to turn automatic updates off.
 
@@ -128,6 +135,7 @@ Press **Ctrl+.** in the app for the full list.
 | Ctrl+K | Search and switch chats |
 | Ctrl+N | New chat |
 | Ctrl+, | Settings |
+| Ctrl++, Ctrl+-, Ctrl+0, Ctrl+mouse wheel | Zoom in, out, reset |
 | Ctrl+1, 2, 3, 5 | Activity, Chats, Channels, Calls |
 | Ctrl+Shift+4 | Calendar |
 | Alt+Up, Alt+Down | Previous, next chat or channel |
@@ -144,8 +152,9 @@ Press **Ctrl+.** in the app for the full list.
 The app keeps its sign-in, cache and settings in `%APPDATA%\DreadFaction` and
 `%LOCALAPPDATA%\DreadFaction`.
 
-To remove the app, turn off **Auto-start** in Settings if you switched it on, quit the app from
-the tray, then delete the exe and those two folders.
+To remove the app, turn off **Auto-start** in Settings if you switched it on and quit the app
+from the tray. Then uninstall it under Windows **Settings → Apps**, or delete the portable exe.
+Delete those two folders to remove your accounts and settings too.
 
 ## Build
 

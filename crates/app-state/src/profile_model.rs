@@ -92,6 +92,21 @@ pub fn mailto_url(email: &str) -> String {
     format!("mailto:{email}")
 }
 
+/// "Last seen 12 min ago", as Teams shows it for someone away or offline.
+pub fn last_seen_label(last_active: DateTime<Utc>, now: DateTime<Utc>) -> String {
+    let minutes = (now - last_active).num_minutes().max(0);
+    let ago = |count: i64, unit: &str| {
+        let plural = if count == 1 { "" } else { "s" };
+        format!("Last seen {count} {unit}{plural} ago")
+    };
+    match minutes {
+        0 => "Last seen just now".to_owned(),
+        1..60 => ago(minutes, "minute"),
+        60..1440 => ago(minutes / 60, "hour"),
+        _ => ago(minutes / 1440, "day"),
+    }
+}
+
 pub fn is_stale(fetched_at: Instant, now: Instant) -> bool {
     now.duration_since(fetched_at) >= PROFILE_MAX_AGE
 }
@@ -121,6 +136,7 @@ mod tests {
             status_message: None,
             out_of_office: None,
             work_location: None,
+            last_active: None,
         }
     }
 
@@ -222,6 +238,17 @@ mod tests {
         assert!(!has_organization(&person));
         person.direct_reports.push(OrgPerson::default());
         assert!(has_organization(&person));
+    }
+
+    #[test]
+    fn last_seen_counts_in_the_largest_whole_unit() {
+        let now = Utc::now();
+        let label = |minutes| super::last_seen_label(now - chrono::Duration::minutes(minutes), now);
+        assert_eq!(label(0), "Last seen just now");
+        assert_eq!(label(1), "Last seen 1 minute ago");
+        assert_eq!(label(59), "Last seen 59 minutes ago");
+        assert_eq!(label(150), "Last seen 2 hours ago");
+        assert_eq!(label(3000), "Last seen 2 days ago");
     }
 
     #[test]

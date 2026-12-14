@@ -21,6 +21,8 @@ const EXE_NAME: &str = "teams";
 const OLD_EXE_NAME: &str = "teams.old";
 const PDB_NAME: &str = "teams.pdb";
 const VERSION_FILE_NAME: &str = "version.txt";
+/// Argument of the elevated copy that puts a downloaded update into an installed app.
+pub const APPLY_UPDATE_FLAG: &str = "--apply-update";
 pub const RELAUNCH_ENV: &str = "DREADFACTION_RELAUNCH";
 const CLEANUP_ATTEMPTS: u32 = 30;
 const CLEANUP_INTERVAL: Duration = Duration::from_secs(1);
@@ -67,6 +69,8 @@ pub struct UpdatePaths {
     pub version_file: PathBuf,
     pub pdb: PathBuf,
     pub update_pdb: PathBuf,
+    /// Installed where only an administrator may write, such as Program Files.
+    pub needs_elevation: bool,
 }
 
 impl UpdatePaths {
@@ -80,6 +84,19 @@ impl UpdatePaths {
             version_file: update_directory.join(VERSION_FILE_NAME),
             pdb: directory.join(PDB_NAME),
             update_pdb: update_directory.join(PDB_NAME),
+            needs_elevation: false,
+        }
+    }
+
+    /// For an installed copy: the download goes to `staging`, which the user may write to, and
+    /// an elevated copy of the app moves it into place.
+    pub fn installed(exe: &Path, staging: &Path) -> UpdatePaths {
+        UpdatePaths {
+            update_exe: staging.join(EXE_NAME),
+            version_file: staging.join(VERSION_FILE_NAME),
+            update_pdb: staging.join(PDB_NAME),
+            needs_elevation: true,
+            ..UpdatePaths::beside(exe)
         }
     }
 }
@@ -196,27 +213,82 @@ pub fn check(paths: &UpdatePaths) -> bool {
     )
 }
 
+/// Whether files can be created in `directory`.
+fn is_writable(directory: &Path) -> bool {
+    let probe = directory.join(format!(".write-test-{}", std::process::id()));
+    let created = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .is_ok();
+    if created {
+        let _ = std::fs::remove_file(&probe);
+    }
+    created
+}
+
 pub fn current_paths() -> Option<UpdatePaths> {
-    std::env::current_exe()
-        .ok()
-        .map(|exe| UpdatePaths::beside(&exe))
+    static WRITABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let exe = std::env::current_exe().ok()?;
+    let writable = *WRITABLE.get_or_init(|| exe.parent().is_some_and(is_writable));
+    if writable || !cfg!(windows) {
+        return Some(UpdatePaths::beside(&exe));
+    }
+    let staging = store::account::project_dirs()?
+        .data_local_dir()
+        .join(UPDATE_DIRECTORY);
+    Some(UpdatePaths::installed(&exe, &staging))
+}
+
+/// The user said no to Windows's permission prompt; the update stays ready.
+pub const ELEVATION_DECLINED: &str = "permission was not given";
+
+fn relaunch(exe: &Path) -> io::Result<()> {
+    Command::new(exe)
+        .args(crate::start_flags::current_restart_arguments(None))
+        .env(RELAUNCH_ENV, std::process::id().to_string())
+        .spawn()
+        .map(|_| ())
 }
 
 pub fn install_and_relaunch(paths: &UpdatePaths) -> Result<(), String> {
     crate::release_signature::verify_file(&paths.update_exe)?;
+    if paths.needs_elevation {
+        platform::apply_elevated(&paths.exe, &paths.update_exe)?;
+        // The download is installed; without its version file it is not offered again.
+        let _ = std::fs::remove_file(&paths.version_file);
+        return relaunch(&paths.exe).map_err(|error| format!("Start: {error}"));
+    }
     let files = RealFileSystem;
     let completed = apply_plan(&files, &swap_plan(paths))?;
-    match Command::new(&paths.exe)
-        .args(crate::start_flags::current_restart_arguments(None))
-        .env(RELAUNCH_ENV, std::process::id().to_string())
-        .spawn()
-    {
-        Ok(_) => Ok(()),
-        Err(error) => {
-            roll_back(&files, &completed);
-            Err(format!("Start: {error}"))
-        }
+    relaunch(&paths.exe).map_err(|error| {
+        roll_back(&files, &completed);
+        format!("Start: {error}")
+    })
+}
+
+/// What the elevated copy does. `downloaded` sits where any program of the user can change it, so
+/// it is copied beside the installed app first and the signature is checked on that copy.
+pub fn apply_downloaded(installed_exe: &Path, downloaded: &Path) -> Result<(), String> {
+    if !crate::release_signature::required() {
+        return Err("this build cannot check an update's signature".to_owned());
     }
+    let paths = UpdatePaths::beside(installed_exe);
+    let directory = paths
+        .update_exe
+        .parent()
+        .ok_or_else(|| "no update directory".to_owned())?;
+    let text = |error: io::Error| error.to_string();
+    std::fs::create_dir_all(directory).map_err(text)?;
+    std::fs::copy(downloaded, &paths.update_exe).map_err(text)?;
+    std::fs::copy(
+        crate::release_signature::signature_path(downloaded),
+        crate::release_signature::signature_path(&paths.update_exe),
+    )
+    .map_err(text)?;
+    crate::release_signature::verify_file(&paths.update_exe)?;
+    apply_plan(&RealFileSystem, &swap_plan(&paths))?;
+    Ok(())
 }
 
 pub fn previous_process_id(relaunch_value: &str) -> Option<u32> {
@@ -255,6 +327,50 @@ mod platform {
         let _ = unsafe { TerminateProcess(GetCurrentProcess(), 0) };
     }
 
+    /// Runs `exe --apply-update downloaded` as administrator and waits for it.
+    pub fn apply_elevated(
+        exe: &std::path::Path,
+        downloaded: &std::path::Path,
+    ) -> Result<(), String> {
+        use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE};
+        use windows::Win32::UI::Shell::{
+            SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+        use windows::core::{HSTRING, w};
+
+        let file = HSTRING::from(exe.as_os_str());
+        // A path cannot hold a quote, so quoting it is enough.
+        let parameters = HSTRING::from(format!(
+            "{} \"{}\"",
+            super::APPLY_UPDATE_FLAG,
+            downloaded.display()
+        ));
+        let mut request = SHELLEXECUTEINFOW {
+            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOCLOSEPROCESS,
+            lpVerb: w!("runas"),
+            lpFile: windows::core::PCWSTR(file.as_ptr()),
+            lpParameters: windows::core::PCWSTR(parameters.as_ptr()),
+            nShow: SW_HIDE.0,
+            ..Default::default()
+        };
+        unsafe { ShellExecuteExW(&mut request) }
+            .map_err(|_| super::ELEVATION_DECLINED.to_owned())?;
+        let mut code = 1;
+        unsafe {
+            WaitForSingleObject(request.hProcess, INFINITE);
+            let read = GetExitCodeProcess(request.hProcess, &mut code);
+            let _ = CloseHandle(request.hProcess);
+            read.map_err(|error| error.to_string())?;
+        }
+        if code == 0 {
+            Ok(())
+        } else {
+            Err("the update could not be installed".to_owned())
+        }
+    }
+
     pub fn wait_for_exit(process_id: u32, timeout: Duration) {
         let Ok(handle) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, process_id) }) else {
             return;
@@ -271,6 +387,13 @@ mod platform {
     use std::time::Duration;
 
     pub fn wait_for_exit(_process_id: u32, _timeout: Duration) {}
+
+    pub fn apply_elevated(
+        _exe: &std::path::Path,
+        _downloaded: &std::path::Path,
+    ) -> Result<(), String> {
+        Err("not supported here".to_owned())
+    }
 
     pub fn terminate_current() {}
 }
@@ -464,6 +587,28 @@ mod tests {
         assert!(!paths.old_exe.exists());
         assert_eq!(fs::read_to_string(&paths.update_exe).unwrap(), "new");
         assert!(paths.version_file.exists());
+    }
+
+    #[test]
+    fn an_installed_copy_downloads_outside_its_folder() {
+        let paths = UpdatePaths::installed(
+            &Path::new("/program").join(EXE_NAME),
+            Path::new("/user/update"),
+        );
+        assert!(paths.needs_elevation);
+        assert_eq!(paths.update_exe, Path::new("/user/update").join(EXE_NAME));
+        assert_eq!(paths.old_exe, Path::new("/program").join(OLD_EXE_NAME));
+    }
+
+    #[test]
+    fn a_build_without_a_key_installs_nothing_as_administrator() {
+        if crate::release_signature::required() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let paths = install(directory.path());
+        assert!(apply_downloaded(&paths.exe, &paths.update_exe).is_err());
+        assert_eq!(fs::read_to_string(&paths.exe).unwrap(), "old");
     }
 
     #[test]

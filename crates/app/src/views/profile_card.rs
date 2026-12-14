@@ -4,23 +4,28 @@ use chrono::Utc;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{ElementExt as _, SelectableText, TextSelectionScopeId};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{h_flex, tooltip::Tooltip, v_flex};
+use gpui_kit::component::{
+    h_flex,
+    input::{Input, InputEvent, InputState},
+    tooltip::Tooltip,
+    v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use teams_core::{OrgPerson, PROFILE_LINK_PREFIX, PersonProfile, WorkLocationKind};
 
 use super::avatar::{person_avatar, with_presence};
+use super::hover_card::hovers_profile;
 use super::new_chat::Pick;
 use super::new_meeting_dialog::open_new_meeting_with;
-use super::status_tip::{shown_status, status_tooltip};
 use super::widgets::icon;
 use crate::app_state::{AppHandle, AppState};
-use crate::data::Presence;
+use crate::data::{Presence, PresenceKind, presence_kind_of};
 use crate::people::resolve_names;
 use crate::presence_follow::{NOTIFY_WHEN_AVAILABLE, TURN_OFF_NOTIFICATIONS};
 use crate::profile_model::{
-    ContactKind, ContactRow, StatusBox, contact_rows, has_organization, local_time_label,
-    mailto_url, status_box, status_line, work_location_label,
+    ContactKind, ContactRow, StatusBox, contact_rows, has_organization, last_seen_label,
+    local_time_label, mailto_url, status_box, status_line, work_location_label,
 };
 use crate::theme::{self, ElevatedSurface as _};
 
@@ -37,6 +42,8 @@ const REPORTS_MAX_HEIGHT: f32 = 168.;
 const ACTION_HEIGHT: f32 = 30.;
 const SKELETON_HEIGHT: f32 = 10.;
 const SCHEDULE_MEETING: &str = "Schedule meeting";
+const REPLY_PLACEHOLDER: &str = "Send a message";
+const SEND_MESSAGE: &str = "Send";
 const EMAIL: &str = "Email";
 const COPY_EMAIL: &str = "Copy email";
 /// Reading order of the first contact row among the card's selectable text.
@@ -50,6 +57,8 @@ pub fn contact_selector(index: usize) -> String {
 
 pub enum ProfileCardEvent {
     Close,
+    /// The pointer came onto or left a card that opened by hovering.
+    Hovered(bool),
 }
 
 pub struct ProfileCard {
@@ -65,6 +74,11 @@ pub struct ProfileCard {
     selection_scope: TextSelectionScopeId,
     /// The contact row copied last, shown with a check mark for a moment.
     copied: Option<usize>,
+    /// Opened by resting the pointer: no click-away layer, and it closes when the pointer leaves.
+    hover: bool,
+    /// The "send a message" box.
+    reply: Entity<InputState>,
+    _reply_events: Subscription,
     _observation: Subscription,
 }
 
@@ -97,7 +111,7 @@ pub fn opens_profile(element: Stateful<Div>, user_id: Option<&str>) -> Stateful<
             let user_id = user_id.to_owned();
             element
                 .cursor_pointer()
-                .tooltip(status_tooltip(user_id.clone()))
+                .map(|element| hovers_profile(element, &user_id))
                 .on_click(move |event, _, cx| {
                     cx.stop_propagation();
                     open_profile(&user_id, event.position(), cx)
@@ -115,12 +129,51 @@ impl ProfileCard {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let card = Self::build(app, user_id, anchor, false, window, cx);
+        window.focus(&card.focus_handle, cx);
+        gpui_kit::component::set_overlay_text_selection_scope(
+            Some(card.selection_scope),
+            window,
+            cx,
+        );
+        card
+    }
+
+    /// The card as it opens under a resting pointer; it leaves the keyboard where it is.
+    pub fn hovering(
+        app: Entity<AppState>,
+        user_id: String,
+        anchor: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        app.update(cx, |state, cx| {
+            state.request_avatars(vec![user_id.clone()], cx)
+        });
+        Self::build(app, user_id, anchor, true, window, cx)
+    }
+
+    fn build(
+        app: Entity<AppState>,
+        user_id: String,
+        anchor: Point<Pixels>,
+        hover: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus_handle = cx.focus_handle();
-        window.focus(&focus_handle, cx);
         let observation = cx.observe(&app, |_, _, cx| cx.notify());
         let selection_scope = TextSelectionScopeId::new();
-        gpui_kit::component::set_overlay_text_selection_scope(Some(selection_scope), window, cx);
+        let reply = cx.new(|cx| InputState::new(window, cx).placeholder(REPLY_PLACEHOLDER));
+        let reply_events = cx.subscribe_in(&reply, window, |this, _, event, window, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.send_reply(window, cx);
+            }
+        });
         ProfileCard {
+            hover,
+            reply,
+            _reply_events: reply_events,
             app,
             user_id,
             history: Vec::new(),
@@ -157,6 +210,9 @@ impl ProfileCard {
         // The selection belongs to the person shown; the next person's text reuses its places.
         gpui_kit::base::TextSelection::clear(window, cx);
         self.copied = None;
+        // A message typed for one person must not go to the next.
+        self.reply
+            .update(cx, |reply, cx| reply.set_value("", window, cx));
         if remember {
             self.history
                 .push(std::mem::replace(&mut self.user_id, user_id));
@@ -170,6 +226,40 @@ impl ProfileCard {
             state.request_avatars(vec![id.clone()], cx);
         });
         cx.notify();
+    }
+
+    pub fn has_reply_text(&self, cx: &App) -> bool {
+        !self.reply.read(cx).value().trim().is_empty()
+    }
+
+    pub fn is_replying(&self, window: &Window, cx: &App) -> bool {
+        self.reply.read(cx).focus_handle(cx).is_focused(window)
+    }
+
+    fn send_reply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.reply.read(cx).value().trim().to_owned();
+        if text.is_empty() {
+            return;
+        }
+        let user_id = self.user_id.clone();
+        let sent = self
+            .app
+            .update(cx, |state, cx| state.send_quick_message(&user_id, text, cx));
+        if sent {
+            self.reply
+                .update(cx, |reply, cx| reply.set_value("", window, cx));
+        }
+    }
+
+    fn reply_box(&self, cx: &mut Context<Self>) -> Div {
+        h_flex()
+            .gap(px(6.))
+            .items_center()
+            .child(div().flex_1().min_w_0().child(Input::new(&self.reply)))
+            .child(
+                icon_action("profile-send", IconName::Send, SEND_MESSAGE.to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.send_reply(window, cx))),
+            )
     }
 
     fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -203,7 +293,12 @@ impl ProfileCard {
     }
 
     fn presence(&self, profile: Option<&PersonProfile>, cx: &App) -> Presence {
-        shown_status(&self.app.read(cx).directory, &self.user_id, profile)
+        let directory = self.app.read(cx).directory.presence_of(&self.user_id);
+        match (directory, profile.and_then(|profile| profile.availability)) {
+            (Presence::Live(kind), _) if kind != PresenceKind::Unknown => directory,
+            (_, Some(availability)) => Presence::Live(presence_kind_of(availability)),
+            _ => directory,
+        }
     }
 
     fn header(&self, profile: Option<&PersonProfile>, failed: bool, cx: &App) -> Div {
@@ -219,6 +314,14 @@ impl ProfileCard {
         let availability = directory.status_label(&self.user_id, presence);
         let local_time = profile.and_then(|profile| local_time_label(profile, Utc::now()));
         let subline = status_line(availability, local_time.as_deref());
+        let away = matches!(
+            presence.kind(),
+            PresenceKind::Away | PresenceKind::Offline | PresenceKind::OutOfOffice
+        );
+        let last_seen = profile
+            .and_then(|profile| profile.last_active)
+            .filter(|_| away)
+            .map(|at| last_seen_label(at, Utc::now()));
         let details = v_flex()
             .gap(px(1.))
             .children(profile.into_iter().flat_map(|profile| {
@@ -266,6 +369,7 @@ impl ProfileCard {
                 .when(!subline.is_empty(), |column| {
                     column.child(muted_line(self.text("status", 2, subline)))
                 })
+                .children(last_seen.map(|text| muted_line(self.text("last-seen", 2, text))))
                 .children(work_location)
                 .child(details)
                 .when(loading, |column| column.child(skeleton(0.6))),
@@ -698,6 +802,16 @@ impl ProfileCard {
             parts.push(self.status_box(&status));
         }
         parts.push(self.actions(profile.email.clone(), cx).into_any_element());
+        let is_me = self
+            .app
+            .read(cx)
+            .directory
+            .me
+            .as_ref()
+            .is_some_and(|me| me.user_id == self.user_id);
+        if !is_me {
+            parts.push(self.reply_box(cx).into_any_element());
+        }
         let rows = contact_rows(&profile);
         if !rows.is_empty() {
             parts.push(self.contact_section(rows, cx).into_any_element());
@@ -836,9 +950,29 @@ impl Render for ProfileCard {
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
             .children(back)
             .child(header)
-            .children(body)
-            .text_selection_scope(self.selection_scope);
+            .children(body);
         let offset = point(px(CLICK_OFFSET), px(CLICK_OFFSET));
+        let placed = |card: AnyElement| {
+            deferred(
+                anchored()
+                    .position(self.anchor + offset)
+                    .anchor(Anchor::TopLeft)
+                    .snap_to_window_with_margin(px(CARD_MARGIN))
+                    .child(card),
+            )
+            .with_priority(2)
+        };
+        if self.hover {
+            let card = card
+                .debug_selector(|| "profile-card/hover".into())
+                .on_hover(cx.listener(|_, hovered: &bool, _, cx| {
+                    cx.emit(ProfileCardEvent::Hovered(*hovered))
+                }))
+                .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(ProfileCardEvent::Close)))
+                .text_selection_scope(self.selection_scope);
+            return placed(card.into_any_element()).into_any_element();
+        }
+        let card = card.text_selection_scope(self.selection_scope);
         div()
             .id("profile-layer")
             .absolute()
@@ -854,16 +988,8 @@ impl Render for ProfileCard {
                 MouseButton::Right,
                 cx.listener(|_, _, _, cx| cx.emit(ProfileCardEvent::Close)),
             )
-            .child(
-                deferred(
-                    anchored()
-                        .position(self.anchor + offset)
-                        .anchor(Anchor::TopLeft)
-                        .snap_to_window_with_margin(px(CARD_MARGIN))
-                        .child(card),
-                )
-                .with_priority(2),
-            )
+            .child(placed(card.into_any_element()))
+            .into_any_element()
     }
 }
 

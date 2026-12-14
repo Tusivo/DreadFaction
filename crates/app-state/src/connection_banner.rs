@@ -176,7 +176,8 @@ impl BannerTiming {
 
 fn show_after(kind: BannerKind) -> Duration {
     match kind {
-        BannerKind::Connecting => CONNECTING_SHOW_AFTER,
+        // Teams drops the live socket now and then; a reconnect that works is not worth a banner.
+        BannerKind::Connecting | BannerKind::Reconnecting => CONNECTING_SHOW_AFTER,
         // Show immediately while the managed browser window is the next step.
         BannerKind::SignIn => Duration::ZERO,
         _ => SHOW_AFTER,
@@ -205,7 +206,18 @@ impl AppState {
             })
             .detach();
         }
-        if self.connection_banner.visible() != before {
+        let after = self.connection_banner.visible();
+        if after != before && !self.mode.demo {
+            // What the banner was about, so a banner that keeps coming back can be traced.
+            crate::diagnostics::record(match after {
+                Some(kind) => format!(
+                    "banner: {kind:?} (connection {:?}, live {:?}, sign-in {:?})",
+                    self.connection, self.live, self.browser_sign_in
+                ),
+                None => "banner: gone".to_owned(),
+            });
+        }
+        if after != before {
             cx.emit(crate::app_state::AppEvent::Status);
             cx.notify();
         }
@@ -270,7 +282,7 @@ mod tests {
         let mut timing = BannerTiming::default();
         let start = Instant::now();
         assert_eq!(
-            timing.update(Some(BannerKind::Reconnecting), start),
+            timing.update(Some(BannerKind::LiveUnavailable), start),
             Some(SHOW_AFTER)
         );
         assert_eq!(timing.update(None, start + Duration::from_secs(2)), None);
@@ -295,10 +307,20 @@ mod tests {
     }
 
     #[test]
+    fn a_reconnect_gets_as_long_as_a_first_connection() {
+        let mut timing = BannerTiming::default();
+        let start = Instant::now();
+        assert_eq!(
+            timing.update(Some(BannerKind::Reconnecting), start),
+            Some(CONNECTING_SHOW_AFTER)
+        );
+    }
+
+    #[test]
     fn a_lasting_bad_state_shows_after_the_delay() {
         let mut timing = BannerTiming::default();
         let start = Instant::now();
-        timing.update(Some(BannerKind::Reconnecting), start);
+        timing.update(Some(BannerKind::LiveUnavailable), start);
         let wait = timing.update(Some(BannerKind::Offline), start + Duration::from_secs(1));
         assert_eq!(wait, Some(SHOW_AFTER - Duration::from_secs(1)));
         assert_eq!(

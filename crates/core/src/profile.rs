@@ -26,6 +26,7 @@ pub struct PersonProfile {
     pub status_message: Option<String>,
     pub out_of_office: Option<String>,
     pub work_location: Option<WorkLocation>,
+    pub last_active: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl PersonProfile {
@@ -60,6 +61,7 @@ impl PersonProfile {
                 .as_ref()
                 .and_then(|detail| detail.note.as_ref().map(|note| note.text.clone())),
             work_location: presence.as_ref().and_then(|detail| detail.work_location),
+            last_active: presence.as_ref().and_then(|detail| detail.last_active),
             out_of_office: presence.and_then(|detail| {
                 detail
                     .out_of_office

@@ -123,6 +123,8 @@ pub struct PresenceStatus {
     pub out_of_office: bool,
     pub out_of_office_note: Option<String>,
     pub work_location: Option<WorkLocation>,
+    /// When the person was last active, as Teams shows it for someone away or offline.
+    pub last_active: Option<DateTime<Utc>>,
 }
 
 pub struct PresenceService<T: CardTransport = SessionCardTransport> {
@@ -435,6 +437,11 @@ pub fn parse_status(body: &Value, mri: &str, now: DateTime<Utc>) -> Result<Prese
         work_location: presence
             .get("workLocation")
             .and_then(|location| parse_work_location(location, now)),
+        last_active: presence
+            .get("lastActiveTime")
+            .and_then(Value::as_str)
+            .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
+            .map(|at| at.with_timezone(&Utc)),
     })
 }
 

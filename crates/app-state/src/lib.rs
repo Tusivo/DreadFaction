@@ -59,6 +59,7 @@ pub mod settings_section;
 pub mod share_outlook;
 mod sidebar_load;
 pub mod sidebar_model;
+pub mod sidebar_width;
 pub mod sound_actions;
 pub mod stored_outgoing;
 pub mod support_actions;

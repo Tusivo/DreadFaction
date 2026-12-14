@@ -11,19 +11,32 @@ pub fn onnxruntime_path() -> Option<PathBuf> {
         return None;
     }
     let name = format!("onnxruntime-{:08x}.dll", fingerprint(COMPRESSED));
-    let path = std::env::current_exe().ok()?.with_file_name(&name);
-    if path.exists() {
-        return Some(path);
+    let beside = std::env::current_exe().ok()?.with_file_name(&name);
+    if beside.exists() {
+        return Some(beside);
     }
-    remove_older(&path, &name);
     let mut library = Vec::new();
     flate2::read::DeflateDecoder::new(COMPRESSED)
         .read_to_end(&mut library)
         .ok()?;
+    // Beside the exe for a portable copy; an installed one may not write there.
+    write_to(&beside, &name, &library).or_else(|| {
+        let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("DreadFaction");
+        let fallback = folder.join("runtime").join(&name);
+        if fallback.exists() {
+            return Some(fallback);
+        }
+        std::fs::create_dir_all(fallback.parent()?).ok()?;
+        write_to(&fallback, &name, &library)
+    })
+}
+
+fn write_to(path: &std::path::Path, name: &str, library: &[u8]) -> Option<PathBuf> {
     let partial = path.with_extension("partial");
-    std::fs::write(&partial, &library).ok()?;
-    std::fs::rename(&partial, &path).ok()?;
-    Some(path)
+    std::fs::write(&partial, library).ok()?;
+    std::fs::rename(&partial, path).ok()?;
+    remove_older(path, name);
+    Some(path.to_owned())
 }
 
 fn remove_older(path: &std::path::Path, current: &str) {

@@ -255,8 +255,39 @@ fn open_store(path: &std::path::Path) -> Store {
     Store::open(path).expect("cache database")
 }
 
+fn set_release_key() {
+    if let Some(key) = option_env!("TEAMS_RELEASE_PUBLIC_KEY").filter(|key| !key.is_empty())
+        && let Err(error) = app_base::release_signature::set_public_keys(key)
+    {
+        log::error!("release public key unusable, updates stay off: {error}");
+    }
+}
+
+/// The elevated copy an installed app starts to replace itself. It does that and nothing else.
+fn apply_update_and_exit() {
+    let mut arguments = std::env::args_os().skip(1);
+    if arguments
+        .next()
+        .is_none_or(|flag| flag != updater::APPLY_UPDATE_FLAG)
+    {
+        return;
+    }
+    set_release_key();
+    let result = match (std::env::current_exe(), arguments.next()) {
+        (Ok(exe), Some(downloaded)) => {
+            updater::apply_downloaded(&exe, std::path::Path::new(&downloaded))
+        }
+        _ => Err("nothing to install".to_owned()),
+    };
+    if let Err(error) = &result {
+        eprintln!("{error}");
+    }
+    std::process::exit(i32::from(result.is_err()));
+}
+
 fn main() {
     video_player::prepare_locale();
+    apply_update_and_exit();
     let arguments = match parse_arguments(std::env::args().skip(1)) {
         Ok(arguments) => arguments,
         Err(error) => {
@@ -277,11 +308,7 @@ fn main() {
     .then(store::account::move_legacy_folders);
     session::ensure_crypto_provider();
     app_base::version::set_build_version(VERSION_MARKER.trim_start_matches("teams-build:"));
-    if let Some(key) = option_env!("TEAMS_RELEASE_PUBLIC_KEY").filter(|key| !key.is_empty())
-        && let Err(error) = app_base::release_signature::set_public_keys(key)
-    {
-        log::error!("release public key unusable, updates stay off: {error}");
-    }
+    set_release_key();
     if let Some(tag) = option_env!("TEAMS_RELEASE_TAG") {
         app_base::version::set_release_tag(tag);
     }

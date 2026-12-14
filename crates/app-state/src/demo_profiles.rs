@@ -44,6 +44,7 @@ fn base(id: &str, name: &str, title: &str, department: &str) -> PersonProfile {
         status_message: None,
         out_of_office: None,
         work_location: None,
+        last_active: Some(chrono::Utc::now() - chrono::Duration::minutes(35)),
     }
 }
 

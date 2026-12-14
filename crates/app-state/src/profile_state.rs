@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gpui_kit::*;
 use teams_core::PersonProfile;
@@ -10,6 +10,8 @@ use crate::data::existing_one_on_one;
 use crate::demo_profiles;
 use crate::notice::short_error;
 use crate::profile_model::is_stale;
+
+const HOVER_MAX_AGE: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub struct ProfileEntry {
@@ -47,6 +49,67 @@ impl AppState {
         self.request_avatars(vec![user_id.to_owned()], cx);
         cx.emit(AppEvent::Profile);
         cx.notify();
+    }
+
+    /// For a card opened by hovering: fetches again unless the profile is under a minute old, so
+    /// that "last seen" is current.
+    pub fn request_hover_profile(&mut self, user_id: &str, cx: &mut Context<Self>) {
+        let old = self
+            .profiles
+            .get(user_id)
+            .and_then(|entry| entry.fetched_at)
+            .is_some_and(|at| at.elapsed() >= HOVER_MAX_AGE);
+        self.request_profile(user_id, old, cx);
+    }
+
+    /// Sends what was typed on a profile card to the 1:1 chat. `false` when it cannot be sent, so
+    /// that the text stays in the box.
+    pub fn send_quick_message(
+        &mut self,
+        user_id: &str,
+        text: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.mode.read_only {
+            self.raise_notice("Read-only mode: message not sent".to_owned(), None, cx);
+            return false;
+        }
+        let Some(engine) = self.engine.clone() else {
+            self.raise_notice("Not connected: message not sent".to_owned(), None, cx);
+            return false;
+        };
+        self.with_one_on_one(user_id, cx, move |_, chat_id, cx| {
+            let (chat_id, body) = (chat_id.to_owned(), text.clone());
+            let receiver = crate::runtime::spawn(async move {
+                engine
+                    .send_message(&chat_id, &body, None)
+                    .await
+                    .map(|_| ())
+                    .map_err(|error| short_error(&error))
+            });
+            cx.spawn(async move |this, cx| {
+                let outcome = receiver
+                    .await
+                    .unwrap_or_else(|_| Err("cancelled".to_owned()));
+                this.update(cx, |state, cx| match outcome {
+                    Ok(()) => {
+                        state.reload_sidebar(cx);
+                        state.raise_notice("Message sent".to_owned(), None, cx);
+                    }
+                    Err(reason) => {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                        state.raise_notice(
+                            format!("Message not sent, copied to the clipboard: {reason}"),
+                            None,
+                            cx,
+                        );
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        });
+        true
     }
 
     pub fn take_profile_request(&mut self) -> Option<ProfileRequest> {
