@@ -20,7 +20,7 @@ A native Microsoft Teams chat client written in Rust, with one all-black AMOLED 
 - Chats, group chats, teams and channels with posts, threads, pins, folders and unread tracking
 - Rich composer: formatting, Markdown, emoji, GIFs, stickers, mentions, scheduled send, drafts
 - Voice and video calls, meetings, screen sharing, background effects
-- Calendar (Outlook, Google, CalDAV, ICS), activity feed, search over a local cache
+- Outlook calendar, activity feed, search over a local cache
 - Notifications, tray icon, multiple accounts, optional MCP server for AI agents
 
 ## Look
