@@ -31,6 +31,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
     let state = app.read(cx);
     let accounts = state.calendar_accounts();
     let prefs = &state.calendar_prefs;
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut column = v_flex()
         .debug_selector(|| CALENDAR_PANE_TAG.into())
         .w(px(PICKER_WIDTH))

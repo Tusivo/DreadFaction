@@ -1,12 +1,20 @@
-# Push a tag such as v1.0.1 (matching the version in Cargo.toml) to publish a release.
-# The app looks here for updates.
+# Push a new version in Cargo.toml to main to publish a release; the tag is made here.
+# The app looks there for updates.
+#
+# It runs on main, not on a tag, so the next release can reuse this one's build cache:
+# GitHub does not let one tag read another tag's cache.
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
 
 jobs:
   windows:
@@ -15,8 +23,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Cargo.toml also changes without a new version; then there is nothing to publish.
+      - name: Look for a new version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          echo "number=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already published"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Fail now rather than after the long build.
       - name: Check the signing secret
+        if: steps.version.outputs.new == 'true'
         shell: bash
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
@@ -28,8 +52,19 @@ jobs:
           fi
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.version.outputs.new == 'true'
+
+      # Keeps the compiled libraries from the last release.
+      - uses: Swatinem/rust-cache@v2
+        if: steps.version.outputs.new == 'true'
+        with:
+          workspaces: |
+            . -> target
+            tools/onnxruntime-dll -> target
+          cache-on-failure: true
 
       - name: Install Inno Setup
+        if: steps.version.outputs.new == 'true'
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) {
@@ -37,17 +72,20 @@ jobs:
           }
 
       - name: Build
+        if: steps.version.outputs.new == 'true'
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
         run: |
+          # A cache can carry an older release's files.
+          if (Test-Path target/dist) { Remove-Item -Recurse -Force target/dist }
           ./scripts/build-windows.ps1
-          if (-not (Test-Path "target/dist/DreadFaction-$($env:GITHUB_REF_NAME.TrimStart('v'))-windows-amd64.exe")) {
-            throw "Tag $env:GITHUB_REF_NAME does not match the version in Cargo.toml"
-          }
-          if (-not (Test-Path "target/dist/DreadFaction-Setup-$($env:GITHUB_REF_NAME.TrimStart('v')).exe")) {
-            throw "The installer was not built"
+          foreach ($file in "DreadFaction-$env:VERSION-windows-amd64.exe", "DreadFaction-Setup-$env:VERSION.exe") {
+            if (-not (Test-Path "target/dist/$file")) { throw "$file was not built" }
           }
 
       - name: Sign
+        if: steps.version.outputs.new == 'true'
         shell: bash
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
@@ -61,7 +99,9 @@ jobs:
           done
 
       - name: Publish
+        if: steps.version.outputs.new == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" target/dist/* --title "DreadFaction $GITHUB_REF_NAME" --generate-notes --notes "DreadFaction is a fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle, used under the MIT licence."
+          TAG: v${{ steps.version.outputs.number }}
+        run: gh release create "$TAG" target/dist/* --target "$GITHUB_SHA" --title "DreadFaction $TAG" --generate-notes --notes "DreadFaction is a fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle, used under the MIT licence."

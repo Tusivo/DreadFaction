@@ -82,7 +82,7 @@ Work and school accounts get all of the above. Personal Microsoft accounts get c
 | AI agents and MCP server | Removed. Microsoft Copilot is still there |
 | Mermaid diagrams | Removed from the Markdown preview |
 | Updates | Signed releases from this repository, installed by the app itself |
-| Build | Fully optimized release build, a single Windows exe |
+| Build | Optimized release build, a single Windows exe |
 
 ## Look
 
@@ -114,12 +114,11 @@ To try it without an account, start it with made-up data:
 
 ## Updates
 
-The app looks for a new release shortly after it starts and every six hours after that. It
-installs one only when you are idle: the window is in the background, nothing is typed or
-sending, and you are not in a call. Then it restarts.
+The app checks this repository's releases shortly after it starts and every six hours after
+that. When there is a newer one it asks: **Update** downloads it with a progress window, then
+**Restart now** installs it in place. **Not now** asks again the next time the app starts.
 
-An installed copy downloads the same way, but waits for you: click the update button in the
-title bar, and Windows asks for permission to change Program Files.
+For a copy installed in Program Files, Windows asks for permission before the files change.
 
 **Settings → General** has a *Check now* button and a switch to turn automatic updates off.
 
@@ -178,9 +177,8 @@ Test the crate you changed:
 cargo test -p app
 ```
 
-To publish a release, set the version in `Cargo.toml` and push a matching tag such as
-`v1.2.3`. The release workflow builds, signs with the `RELEASE_SIGNING_KEY` repository secret,
-and publishes.
+To publish a release, set a new version in `Cargo.toml` and push it to `main`. The release
+workflow builds, signs with the `RELEASE_SIGNING_KEY` repository secret, tags and publishes.
 
 ## Project layout
 

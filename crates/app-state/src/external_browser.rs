@@ -2,7 +2,10 @@
 //!
 //! The managed Chrome session for Microsoft Teams login is unchanged (ADR 0003).
 
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::path::Path;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::LazyLock;
 
@@ -154,6 +157,7 @@ fn discover_browsers() -> Vec<(String, String)> {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {
@@ -165,6 +169,7 @@ fn which(name: &str) -> Option<PathBuf> {
     None
 }
 
+#[cfg(target_os = "linux")]
 fn is_executable(path: &Path) -> bool {
     path.is_file()
 }

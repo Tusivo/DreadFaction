@@ -7,6 +7,7 @@ mod active_appearance;
 mod active_locale;
 #[cfg(target_os = "macos")]
 mod app_menu;
+mod app_update;
 pub mod call;
 mod i18n;
 mod inline_video;
@@ -18,7 +19,6 @@ mod linux_browser;
 mod linux_install;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod linux_park;
-mod linux_update;
 #[cfg(any(target_os = "macos", test))]
 mod mac_terminate;
 mod main_window;
@@ -672,8 +672,9 @@ fn main() {
             if !arguments.demo {
                 linux_install::start(cx);
             }
-            if !arguments.demo {
-                linux_update::start(cx);
+            // Demo mode still updates on Windows, which is how a release is checked there.
+            if !arguments.demo || cfg!(windows) {
+                app_update::start(cx);
             }
             if !arguments.autostart {
                 cx.activate(true);

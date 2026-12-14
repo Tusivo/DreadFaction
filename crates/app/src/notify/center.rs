@@ -2,7 +2,9 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Local, Offset, Utc};
+#[cfg(target_os = "linux")]
+use chrono::{DateTime, Offset};
+use chrono::{Local, Utc};
 use gpui_kit::*;
 use store::Sidebar;
 use teams_core::{ForcedAvailability, ForcedKind};
@@ -680,6 +682,7 @@ impl NotificationCenter {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn call_cards_while_desktop_connected(toasts: &[(CallToast, f32)]) -> Vec<(CallToast, f32)> {
     toasts
         .iter()
@@ -691,6 +694,7 @@ fn call_cards_while_desktop_connected(toasts: &[(CallToast, f32)]) -> Vec<(CallT
 impl NotificationCenter {
     /// Ring and meeting cards stay on screen when a notification service is connected.
     /// Chat toasts stay desktop notifications.
+    #[cfg(target_os = "linux")]
     fn sync_ring_cards(&mut self, cx: &mut Context<Self>) {
         let rings = call_cards_while_desktop_connected(&self.call_toasts(cx));
         let stale: Vec<CallToast> = self
@@ -710,6 +714,7 @@ impl NotificationCenter {
         }
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     fn finish_ring_card(&mut self, ring_id: u64, cx: &mut Context<Self>) {
         #[cfg(target_os = "linux")]
         {

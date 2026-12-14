@@ -102,6 +102,7 @@ impl<C> Sleep<C> {
         self.asleep
     }
 
+    #[cfg(test)]
     pub(crate) fn should_sleep(&self, activity: Activity, now: Instant) -> bool {
         self.quiet(now) && blocker(activity).is_none()
     }

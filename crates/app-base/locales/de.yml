@@ -321,7 +321,7 @@ install:
   check_now: Jetzt prüfen
   update_checking: Suche nach Updates...
   auto_updates: "Automatische Updates"
-  auto_updates_detail: "Sucht nach neuen Releases, installiert sie und startet neu, wenn du nichts tust"
+  auto_updates_detail: "Sucht nach neuen Versionen und bietet an, sie zu installieren"
   update_available_title: Update verfügbar
   update_available_body: "DreadFaction %{version} ist verfügbar. Installiert ist %{current}."
   update_now: Aktualisieren

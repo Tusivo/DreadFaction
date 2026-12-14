@@ -53,7 +53,7 @@ use crate::settings::{SettingsDialog, SettingsDialogEvent};
 use crate::settings_section::SettingsSection;
 use crate::sidebar_model::Step;
 use crate::theme;
-use crate::updater::{self, IdleInputs, UpdateStatus};
+use crate::updater::{self, UpdateStatus};
 use crate::user_activity::{self, UserInput};
 use crate::window_corners::WindowCorners as _;
 use app_ui_kit::layout::ISLAND_GAP;
@@ -168,39 +168,6 @@ fn jump_to_quoted(message_id: String, cx: &mut App) {
 }
 
 #[cfg(windows)]
-fn watch_releases(running_tag: &'static str, cx: &mut App) {
-    use app_base::release_feed;
-    cx.spawn(async move |cx| {
-        cx.background_executor()
-            .timer(release_feed::FIRST_CHECK_DELAY)
-            .await;
-        loop {
-            let allowed = cx.update(|cx| crate::linux_update::enabled(cx));
-            if !allowed {
-                cx.background_executor()
-                    .timer(release_feed::CHECK_INTERVAL)
-                    .await;
-                continue;
-            }
-            let Some(paths) = updater::current_paths() else {
-                return;
-            };
-            let fetch = cx.update(|cx| release_feed::fetch_update(running_tag, paths, cx));
-            match fetch.await {
-                Ok(Some(tag)) => {
-                    log::info!("release {tag} downloaded, installs once the app is idle")
-                }
-                Ok(None) => {}
-                Err(error) => log::warn!("release check failed: {error}"),
-            }
-            cx.background_executor()
-                .timer(release_feed::CHECK_INTERVAL)
-                .await;
-        }
-    })
-    .detach();
-}
-
 const DEMO_UPDATE_VARIABLE: &str = "TEAMS_DEMO_UPDATE";
 
 /// Entities created with the first main window that a reopened one takes over.
@@ -617,7 +584,7 @@ impl AppShell {
             loop {
                 cx.background_executor().timer(updater::POLL_INTERVAL).await;
                 if this
-                    .update_in(cx, |this, window, cx| this.poll_update(window, cx))
+                    .update_in(cx, |this, _, cx| this.poll_update(cx))
                     .is_err()
                 {
                     break;
@@ -625,18 +592,11 @@ impl AppShell {
             }
         })
         .detach();
-        // Linux asks before downloading (`linux_update`); Windows downloads quietly.
-        #[cfg(windows)]
-        if let Some(running_tag) = app_base::version::release_tag()
-            && !updater::updates_disabled()
-        {
-            watch_releases(running_tag, cx);
-        }
         shell
     }
 
     #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
-    fn poll_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn poll_update(&mut self, cx: &mut Context<Self>) {
         if matches!(
             self.update,
             UpdateStatus::Failed(_) | UpdateStatus::Installing
@@ -646,31 +606,12 @@ impl AppShell {
         let Some(paths) = updater::current_paths() else {
             return;
         };
-        if self.update == UpdateStatus::UpToDate {
-            if !updater::check(&paths) {
-                return;
-            }
+        if self.update == UpdateStatus::UpToDate && updater::check(&paths) {
             self.update = UpdateStatus::Ready;
             let update_exe = paths.update_exe.clone();
             cx.background_spawn(async move { updater::prescan(&update_exe) })
                 .detach();
             cx.notify();
-            return;
-        }
-        if self.update != UpdateStatus::Ready {
-            return;
-        }
-        let conversation = self.conversation.read(cx);
-        let idle = updater::is_idle(IdleInputs {
-            window_active: window.is_window_active(),
-            composer_empty: conversation.composer_is_empty(cx),
-            send_in_flight: conversation.send_in_flight(),
-            in_call: self.state.read(cx).call.is_some(),
-        });
-        // On Linux only the user restarts: the update dialog or the title bar button. So does an
-        // installed copy, where Windows asks for permission first.
-        if idle && cfg!(not(target_os = "linux")) && !paths.needs_elevation {
-            self.restart_into_update(cx);
         }
     }
 

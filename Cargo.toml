@@ -60,7 +60,8 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
-# Released builds are optimized for speed and size, not for how fast they compile.
+# Released builds are optimized, but not at any price in build time: "fat" LTO with one code
+# generation unit took most of an hour on the release runner.
 [profile.release]
-lto = "fat"
-codegen-units = 1
+lto = "thin"
+codegen-units = 16

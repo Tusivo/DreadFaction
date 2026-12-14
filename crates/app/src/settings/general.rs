@@ -241,7 +241,7 @@ fn install_rows(cx: &App) -> Vec<AnyElement> {
 
 /// Same release check on every OS. Flatpak hides it; the package owns updates.
 fn update_rows(cx: &App) -> Vec<AnyElement> {
-    if !crate::linux_update::checks_releases() {
+    if !crate::app_update::checks_releases() {
         return Vec::new();
     }
     use std::collections::HashMap;
@@ -259,7 +259,7 @@ fn update_rows(cx: &App) -> Vec<AnyElement> {
     } else {
         "install.updates_detail_dev"
     };
-    let automatic = crate::linux_update::enabled(cx);
+    let automatic = crate::app_update::enabled(cx);
     vec![
         toggle_row(
             "settings-auto-updates",
@@ -268,13 +268,13 @@ fn update_rows(cx: &App) -> Vec<AnyElement> {
             theme::text_muted(),
             automatic,
         )
-        .on_click(move |_, _, cx| crate::linux_update::set_enabled(!automatic, cx))
+        .on_click(move |_, _, cx| crate::app_update::set_enabled(!automatic, cx))
         .into_any_element(),
         control_row(
             tr("install.updates_title"),
             tr_args(detail_key, &version_args),
             text_button("settings-check-updates", tr("install.check_now"))
-                .on_click(|_, _, cx| crate::linux_update::check(true, cx)),
+                .on_click(|_, _, cx| crate::app_update::check(true, cx)),
         )
         .into_any_element(),
     ]

@@ -321,7 +321,7 @@ install:
   check_now: Controlla ora
   update_checking: Ricerca di aggiornamenti in corso...
   auto_updates: "Aggiornamenti automatici"
-  auto_updates_detail: "Cerca nuove versioni, le installa e riavvia quando sei inattivo"
+  auto_updates_detail: "Cerca nuove versioni e propone di installarle"
   update_available_title: Aggiornamento disponibile
   update_available_body: "DreadFaction %{version} è disponibile. Hai la versione %{current}."
   update_now: Aggiorna

@@ -83,7 +83,7 @@ pub fn install(state: Entity<AppState>, cx: &mut App) {
     // The update notices show in the main window, so bring it up first.
     cx.on_action(|_: &CheckForUpdates, cx| {
         crate::main_window::show(cx);
-        cx.defer(|cx| crate::linux_update::check(true, cx));
+        cx.defer(|cx| crate::app_update::check(true, cx));
     });
     cx.set_global(MenuState(state));
     set_menus(cx);
@@ -103,7 +103,7 @@ fn register_window_actions(cx: &mut App) {
 }
 
 fn set_menus(cx: &mut App) {
-    cx.set_menus(menus(crate::linux_update::checks_releases()));
+    cx.set_menus(menus(crate::app_update::checks_releases()));
 }
 
 struct MenuState(Entity<AppState>);

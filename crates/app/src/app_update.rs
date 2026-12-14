@@ -1,7 +1,7 @@
-//! Release check for every install kind. A Linux copy under `~/.local` asks, then
-//! downloads and swaps. Windows downloads quietly from the shell poll. Every other
-//! release build opens the release page and leaves the binary in place. Flatpak and
-//! a build without a release tag stay quiet. Settings > General uses `updates.enabled`.
+//! Release check for every install kind. Windows, and a Linux copy under `~/.local`,
+//! ask, then download and swap. Every other release build opens the release page and
+//! leaves the binary in place. Flatpak and a build without a release tag stay quiet.
+//! Settings > General uses `updates.enabled`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -39,24 +39,26 @@ enum Stage {
     Failed(String),
 }
 
-struct LinuxUpdates {
+struct AppUpdates {
     stage: Stage,
     dialog_window: Option<WindowId>,
     /// "Not now" holds for this run only; the next start asks again.
     declined: Option<String>,
+    /// The swap is running; a second click must not start another.
+    installing: bool,
 }
 
-impl Global for LinuxUpdates {}
+impl Global for AppUpdates {}
 
 fn stage(cx: &App) -> Stage {
-    cx.try_global::<LinuxUpdates>()
+    cx.try_global::<AppUpdates>()
         .map(|updates| updates.stage.clone())
         .unwrap_or(Stage::Idle)
 }
 
 fn set_stage(stage: Stage, cx: &mut App) {
-    if cx.has_global::<LinuxUpdates>() {
-        cx.global_mut::<LinuxUpdates>().stage = stage;
+    if cx.has_global::<AppUpdates>() {
+        cx.global_mut::<AppUpdates>().stage = stage;
     }
     cx.refresh_windows();
 }
@@ -103,20 +105,24 @@ fn installed_release() -> Option<&'static str> {
     {
         crate::linux_install::updatable_release()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    {
+        app_base::version::release_tag()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         None
     }
 }
 
 fn declined(cx: &App) -> Option<String> {
-    cx.try_global::<LinuxUpdates>()
+    cx.try_global::<AppUpdates>()
         .and_then(|updates| updates.declined.clone())
 }
 
 fn decline(tag: &str, cx: &mut App) {
-    if cx.has_global::<LinuxUpdates>() {
-        cx.global_mut::<LinuxUpdates>().declined = Some(tag.to_owned());
+    if cx.has_global::<AppUpdates>() {
+        cx.global_mut::<AppUpdates>().declined = Some(tag.to_owned());
     }
 }
 
@@ -151,18 +157,19 @@ fn notice(text: String, cx: &mut App) {
 }
 
 fn ensure_state(cx: &mut App) {
-    if !cx.has_global::<LinuxUpdates>() {
-        cx.set_global(LinuxUpdates {
+    if !cx.has_global::<AppUpdates>() {
+        cx.set_global(AppUpdates {
             stage: Stage::Idle,
             dialog_window: None,
             declined: None,
+            installing: false,
         });
     }
 }
 
-/// Starts the periodic check. Windows keeps its own quiet poll.
+/// Starts the periodic check.
 pub fn start(cx: &mut App) {
-    if !checks_releases() || cfg!(windows) {
+    if !checks_releases() {
         return;
     }
     ensure_state(cx);
@@ -195,10 +202,6 @@ pub fn check(manual: bool, cx: &mut App) {
     if !checks_releases() {
         return;
     }
-    if cfg!(windows) {
-        check_windows(manual, cx);
-        return;
-    }
     let Some(running_tag) = installed_release() else {
         check_notice(manual, cx);
         return;
@@ -224,38 +227,6 @@ pub fn check(manual: bool, cx: &mut App) {
             Ok(Some(_)) => {}
             Ok(None) if manual => notice(tr("install.up_to_date"), cx),
             Ok(None) => {}
-            Err(error) if manual => {
-                notice(tr_args("install.update_failed", &args("detail", error)), cx)
-            }
-            Err(error) => log::warn!("update check failed: {error}"),
-        });
-    })
-    .detach();
-}
-
-fn check_windows(manual: bool, cx: &mut App) {
-    if !manual && !enabled(cx) {
-        return;
-    }
-    let Some(running_tag) = app_base::version::release_tag() else {
-        return;
-    };
-    let Some(paths) = updater::current_paths() else {
-        return;
-    };
-    if manual {
-        notice(tr("install.update_checking"), cx);
-    }
-    let fetch = release_feed::fetch_update(running_tag, paths, cx);
-    cx.spawn(async move |cx| {
-        let found = fetch.await;
-        cx.update(|cx| match found {
-            Ok(Some(tag)) if manual => notice(
-                tr_args("install.update_ready_body", &args("version", tag)),
-                cx,
-            ),
-            Ok(_) if manual => notice(tr("install.up_to_date"), cx),
-            Ok(_) => {}
             Err(error) if manual => {
                 notice(tr_args("install.update_failed", &args("detail", error)), cx)
             }
@@ -358,14 +329,37 @@ fn download(update: AvailableUpdate, cx: &mut App) {
     .detach();
 }
 
+fn set_installing(installing: bool, cx: &mut App) {
+    if cx.has_global::<AppUpdates>() {
+        cx.global_mut::<AppUpdates>().installing = installing;
+    }
+}
+
+/// Swaps in the downloaded release. Off the UI thread: an installed copy waits for Windows's
+/// permission prompt.
 fn restart(cx: &mut App) {
     let Some(paths) = updater::current_paths() else {
         return;
     };
-    match updater::install_and_relaunch(&paths) {
-        Ok(()) => cx.quit(),
-        Err(error) => set_stage(Stage::Failed(error), cx),
+    if cx.has_global::<AppUpdates>() && cx.global::<AppUpdates>().installing {
+        return;
     }
+    set_installing(true, cx);
+    cx.spawn(async move |cx| {
+        let result = cx
+            .background_spawn(async move { updater::install_and_relaunch(&paths) })
+            .await;
+        cx.update(|cx| {
+            set_installing(false, cx);
+            match result {
+                Ok(()) => cx.quit(),
+                // The dialog stays on "Restart now".
+                Err(error) if error == updater::ELEVATION_DECLINED => {}
+                Err(error) => set_stage(Stage::Failed(error), cx),
+            }
+        });
+    })
+    .detach();
 }
 
 /// Opens the update dialog on the main window unless it is already open. It redraws
@@ -374,23 +368,23 @@ fn open_dialog(cx: &mut App) {
     let Some(window) = crate::main_window::current(cx) else {
         return;
     };
-    if !cx.has_global::<LinuxUpdates>()
-        || cx.global::<LinuxUpdates>().dialog_window == Some(window.window_id())
+    if !cx.has_global::<AppUpdates>()
+        || cx.global::<AppUpdates>().dialog_window == Some(window.window_id())
     {
         return;
     }
-    cx.global_mut::<LinuxUpdates>().dialog_window = Some(window.window_id());
+    cx.global_mut::<AppUpdates>().dialog_window = Some(window.window_id());
     let opened = window.update(cx, |_, window, cx| {
         window.open_dialog(cx, |dialog: Dialog, _, cx| build_dialog(dialog, cx));
     });
     if opened.is_err() {
-        cx.global_mut::<LinuxUpdates>().dialog_window = None;
+        cx.global_mut::<AppUpdates>().dialog_window = None;
     }
 }
 
 fn close_dialog(window: &mut Window, cx: &mut App) {
-    if cx.has_global::<LinuxUpdates>() {
-        cx.global_mut::<LinuxUpdates>().dialog_window = None;
+    if cx.has_global::<AppUpdates>() {
+        cx.global_mut::<AppUpdates>().dialog_window = None;
     }
     window.close_dialog(cx);
 }
@@ -413,6 +407,14 @@ fn build_dialog(dialog: Dialog, cx: &App) -> Dialog {
                 tr("install.update_available_title"),
                 tr_args("install.update_available_body", &text_args),
                 DialogFooter::new()
+                    .child(
+                        Button::new("update-notes")
+                            .label(tr("install.open_release"))
+                            .on_click({
+                                let url = release_feed::release_page_url(&update.tag);
+                                move |_, _, cx| app_base::open_link::open_url(cx, &url)
+                            }),
+                    )
                     .child(
                         Button::new("update-not-now")
                             .label(tr("install.not_now"))

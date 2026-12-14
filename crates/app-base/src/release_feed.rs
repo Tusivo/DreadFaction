@@ -375,27 +375,6 @@ pub fn download_update(
     })
 }
 
-/// Downloads a newer GitHub release into the update folder; the regular update poll installs it.
-pub fn fetch_update(
-    running_tag: &'static str,
-    paths: UpdatePaths,
-    cx: &App,
-) -> Task<Result<Option<String>, String>> {
-    let find = find_update(running_tag, cx);
-    let client = cx.http_client();
-    cx.background_executor().spawn(async move {
-        let Some(update) = find.await? else {
-            return Ok(None);
-        };
-        if already_staged(&paths, &update.tag) {
-            return Ok(None);
-        }
-        let (bytes, signature) = download_verified(&client, &update, None).await?;
-        stage(&paths, &update.tag, &bytes, signature.as_deref())?;
-        Ok(Some(update.tag))
-    })
-}
-
 #[cfg(test)]
 mod tests {
 

@@ -12,7 +12,6 @@ use calling::{BackgroundChoice, CallUpdate, CameraEffects, DeviceChoice, VideoHu
 use gpui_kit::*;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-use super::background::BackgroundLibrary;
 use super::pictures::CallPictures;
 
 const PREVIEW_MAX_WIDTH: u32 = 640;

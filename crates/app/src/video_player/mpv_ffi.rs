@@ -1,7 +1,9 @@
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_ulong, c_void};
 use std::path::{Path, PathBuf};
 use std::ptr::{NonNull, null_mut};
-use std::sync::{Once, OnceLock};
+#[cfg(unix)]
+use std::sync::Once;
+use std::sync::OnceLock;
 
 use libloading::Library;
 

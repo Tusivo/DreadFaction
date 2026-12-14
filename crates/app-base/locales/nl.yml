@@ -298,7 +298,7 @@ install:
   check_now: Nu controleren
   update_checking: Controleren op updates...
   auto_updates: "Automatische updates"
-  auto_updates_detail: "Zoekt naar nieuwe versies, installeert ze en herstart als je niets doet"
+  auto_updates_detail: "Zoekt naar nieuwe versies en biedt aan ze te installeren"
   update_available_title: Update beschikbaar
   update_available_body: "DreadFaction %{version} is beschikbaar. Jij hebt %{current}."
   update_now: Bijwerken
