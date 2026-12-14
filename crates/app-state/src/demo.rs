@@ -2622,13 +2622,6 @@ fn main() {
 }
 ```
 
-```mermaid
-flowchart LR
-  Request --> Parser --> Queue
-  Queue --> Writer --> Storage
-  Parser -->|invalid| Rejected
-```
-
 ![Staging dashboard](images/staging.png)
 "#;
 

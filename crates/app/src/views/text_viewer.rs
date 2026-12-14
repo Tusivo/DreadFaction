@@ -155,7 +155,6 @@ impl Drop for TextViewer {
         for abort in self.abort.iter().chain(self.preview.abort()) {
             abort.abort();
         }
-        self.preview.cancel();
     }
 }
 

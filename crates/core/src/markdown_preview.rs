@@ -1,4 +1,4 @@
-//! A Markdown file as the spans the chat renderer draws, with ```` ```mermaid ```` fences set aside.
+//! A Markdown file as the spans the chat renderer draws.
 
 use std::sync::LazyLock;
 
@@ -18,8 +18,6 @@ static ATTRIBUTE: LazyLock<Regex> = LazyLock::new(|| {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PreviewPart {
     Spans(Vec<Span>),
-    /// The source of a Mermaid diagram.
-    Mermaid(String),
 }
 
 /// `images` maps each image `src` to the URL to show, or `None` to show its alt text instead.
@@ -29,17 +27,12 @@ pub fn markdown_preview(text: &str, images: &dyn Fn(&str) -> Option<String>) -> 
     options.compile.allow_dangerous_html = true;
     // The tag filter would show a script's source as text; `html_to_spans` drops the element.
     options.compile.gfm_tagfilter = false;
-    split_diagrams(text)
+    let html = ::markdown::to_html_with_options(text, &options)
+        .unwrap_or_else(|_| crate::plain_text_to_html(text));
+    let spans = html_to_spans(&rewrite_images(&html, images));
+    (!spans.is_empty())
+        .then_some(PreviewPart::Spans(spans))
         .into_iter()
-        .filter_map(|segment| match segment {
-            Segment::Diagram(source) => Some(PreviewPart::Mermaid(source)),
-            Segment::Markdown(markdown) => {
-                let html = ::markdown::to_html_with_options(&markdown, &options)
-                    .unwrap_or_else(|_| crate::plain_text_to_html(&markdown));
-                let spans = html_to_spans(&rewrite_images(&html, images));
-                (!spans.is_empty()).then_some(PreviewPart::Spans(spans))
-            }
-        })
         .collect()
 }
 
@@ -48,69 +41,6 @@ pub fn markdown_preview(text: &str, images: &dyn Fn(&str) -> Option<String>) -> 
 pub fn preview_image_url(file_url: &str, src: &str) -> Option<String> {
     let url = url::Url::parse(file_url).ok()?.join(src).ok()?;
     sharepoint_thumbnail_url(url.as_str())
-}
-
-enum Segment {
-    Markdown(String),
-    Diagram(String),
-}
-
-/// shortcut: finds only fences that start a line (up to 3 spaces in), not those nested in a list or quote.
-fn split_diagrams(text: &str) -> Vec<Segment> {
-    let mut segments = Vec::new();
-    let (mut markdown, mut diagram) = (String::new(), None::<String>);
-    let mut open: Option<(char, usize)> = None;
-    for line in text.split_inclusive('\n') {
-        let fence = fence_of(line);
-        match (&mut diagram, open, fence) {
-            (Some(source), Some((mark, size)), Some((found, count, rest)))
-                if found == mark && count >= size && rest.is_empty() =>
-            {
-                segments.push(Segment::Diagram(std::mem::take(source)));
-                diagram = None;
-                open = None;
-            }
-            (Some(source), _, _) => source.push_str(line),
-            (None, None, Some((mark, count, rest))) => {
-                open = Some((mark, count));
-                if rest == "mermaid" {
-                    if !markdown.is_empty() {
-                        segments.push(Segment::Markdown(std::mem::take(&mut markdown)));
-                    }
-                    diagram = Some(String::new());
-                } else {
-                    markdown.push_str(line);
-                }
-            }
-            (None, Some((mark, size)), Some((found, count, rest))) => {
-                if found == mark && count >= size && rest.is_empty() {
-                    open = None;
-                }
-                markdown.push_str(line);
-            }
-            (None, _, None) => markdown.push_str(line),
-        }
-    }
-    if let Some(source) = diagram {
-        segments.push(Segment::Diagram(source));
-    }
-    if !markdown.is_empty() {
-        segments.push(Segment::Markdown(markdown));
-    }
-    segments
-}
-
-/// The fence character, its length and the rest of the line, when `line` is a code fence.
-fn fence_of(line: &str) -> Option<(char, usize, &str)> {
-    let line = line.trim_end_matches(['\n', '\r']);
-    let indent = line.len() - line.trim_start_matches(' ').len();
-    let line = line.trim_start_matches(' ');
-    let mark = line
-        .chars()
-        .next()
-        .filter(|mark| matches!(mark, '`' | '~'))?;
-    let count = line.chars().take_while(|c| *c == mark).count();
-    (indent <= 3 && count >= 3).then(|| (mark, count, line[count..].trim()))
 }
 
 fn rewrite_images(html: &str, images: &dyn Fn(&str) -> Option<String>) -> String {
@@ -206,24 +136,9 @@ mod tests {
     }
 
     #[test]
-    fn mermaid_fences_are_set_aside() {
-        let parts = markdown_preview(
-            "before\n\n```mermaid\nflowchart LR\n  A-->B\n```\n\n````md\n```mermaid\nnot a diagram\n```\n````\n",
-            &keep,
-        );
-        assert_eq!(parts.len(), 3);
-        assert_eq!(
-            parts[1],
-            PreviewPart::Mermaid("flowchart LR\n  A-->B\n".to_owned())
-        );
-    }
-
-    #[test]
     fn a_failed_image_becomes_its_alt_text() {
-        let spans = match markdown_preview("![a \"cat\"](x.png)", &|_| None).remove(0) {
-            PreviewPart::Spans(spans) => spans,
-            other => panic!("not spans: {other:?}"),
-        };
+        let PreviewPart::Spans(spans) =
+            markdown_preview("![a \"cat\"](x.png)", &|_| None).remove(0);
         assert_eq!(spans, vec![Span::Text("a \"cat\"".to_owned())]);
     }
 
