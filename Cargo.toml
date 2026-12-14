@@ -5,7 +5,7 @@ resolver = "2"
 
 [workspace.package]
 edition = "2024"
-version = "1.0.0"
+version = "1.0.1"
 license = "MIT"
 publish = false
 
@@ -62,24 +62,7 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# Released builds are optimized for speed and size, not for how fast they compile.
 [profile.release]
-incremental = true
-codegen-units = 256
-
-[profile.release.package."*"]
-codegen-units = 16
-
-[profile.release.package.app]
-opt-level = 1
-
-[profile.release.package.app-base]
-opt-level = 1
-
-[profile.release.package.app-call-model]
-opt-level = 1
-
-[profile.release.package.app-ui-kit]
-opt-level = 1
-
-[profile.release.package.app-state]
-opt-level = 1
+lto = "fat"
+codegen-units = 1
