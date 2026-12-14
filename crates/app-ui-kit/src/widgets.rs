@@ -196,17 +196,17 @@ pub fn count_badge(count: u32, muted: bool) -> Div {
 
 pub fn page_header(title: &str) -> Div {
     div()
-        .h(px(52.))
+        .h(px(40.))
         .flex()
         .flex_none()
         .items_center()
-        .gap(px(6.))
-        .pl(px(16.))
-        .pr(px(12.))
+        .gap(px(4.))
+        .pl(px(14.))
+        .pr(px(8.))
         .child(
             div()
                 .flex_1()
-                .text_size(px(16.))
+                .text_size(px(15.))
                 .font_weight(FontWeight::BOLD)
                 .child(title.to_owned()),
         )

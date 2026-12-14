@@ -79,7 +79,7 @@ const MAX_WIDTH_RATIO: f32 = 0.7;
 /// A message with a table may take nearly the whole row before the table wraps, as in Teams.
 const TABLE_WIDTH_RATIO: f32 = 0.9;
 const NARROW_BUBBLE_WIDTH: f32 = 300.;
-const BUBBLE_PADDING_Y: f32 = 8.;
+const BUBBLE_PADDING_Y: f32 = 6.;
 const META_BOTTOM_INSET: f32 = 4.;
 const META_RIGHT_INSET: f32 = 8.;
 const META_SIZE: f32 = 11.;
@@ -404,7 +404,7 @@ fn bubble(
                 .py(px(bubble_padding_y(extras.compact)))
         })
         .text_size(px(BODY_SIZE))
-        .line_height(relative(1.45));
+        .line_height(relative(1.35));
     if row.deleted {
         return element
             .border_1()

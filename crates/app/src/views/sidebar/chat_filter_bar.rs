@@ -20,8 +20,8 @@ pub const FILTER_TAG: &str = "shell/islands/sidebar/chat-filter";
 pub const FILTER_INPUT_TAG: &str = "shell/islands/sidebar/chat-filter/input";
 pub const FILTER_PILLS_TAG: &str = "shell/islands/sidebar/chat-filter/pills";
 pub const FILTER_EMPTY_TAG: &str = "shell/islands/sidebar/chat-filter-empty";
-const INPUT_HEIGHT: f32 = 32.;
-const PILL_HEIGHT: f32 = 24.;
+const INPUT_HEIGHT: f32 = 28.;
+const PILL_HEIGHT: f32 = 22.;
 const SIDE_INSET: f32 = 16.;
 
 impl SidebarView {
@@ -142,8 +142,8 @@ impl SidebarView {
             .debug_selector(|| FILTER_TAG.into())
             .flex_none()
             .w_full()
-            .pb(px(8.))
-            .gap(px(8.))
+            .pb(px(4.))
+            .gap(px(6.))
             .children(input_row)
             .child(self.filter_pills(cx))
     }

@@ -108,15 +108,15 @@ const QUIET_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(5),
     Duration::from_secs(15),
 ];
-const HEADER_HEIGHT: f32 = 60.;
-const HEADER_PADDING: f32 = 20.;
+const HEADER_HEIGHT: f32 = 48.;
+const HEADER_PADDING: f32 = 16.;
 const HEADER_GAP: f32 = 12.;
 const HEADER_COMPACT_GAP: f32 = 4.;
 const POP_IN_BUTTON_SIZE: f32 = 32.;
-const HEADER_LEAD_SIZE: f32 = 36.;
+const HEADER_LEAD_SIZE: f32 = 28.;
 const TABS_INLINE_MIN_WIDTH: f32 = 560.;
 const FIND_MIN_TIMELINE_WIDTH: f32 = 360.;
-const TABS_ROW_HEIGHT: f32 = 36.;
+const TABS_ROW_HEIGHT: f32 = 32.;
 const CHAT_OPEN_LIMIT: usize = 60;
 const CHANNEL_OPEN_LIMIT: usize = 300;
 const GROWTH_HEADROOM: usize = 20;
@@ -138,7 +138,7 @@ const PROGRESS_BAR_WIDTH: f32 = 0.35;
 const TYPING_BUBBLE_HEIGHT: f32 = 28.;
 const TYPING_BUBBLE_PADDING: f32 = 12.;
 const TYPING_SIDE_INSET: f32 = 20.;
-const COMPOSER_TOP_GAP: f32 = 16.;
+const COMPOSER_TOP_GAP: f32 = 10.;
 const TYPING_TOP_GAP: f32 = 16.;
 const TYPING_BOTTOM_GAP: f32 = 8.;
 pub const TYPING_TAG: &str = "shell/islands/main/typing";

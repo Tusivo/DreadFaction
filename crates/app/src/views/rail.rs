@@ -13,10 +13,8 @@ use crate::sidebar_model::{any_unread_channel, unread_chat_count};
 use crate::theme;
 use app_ui_kit::layout::{RAIL_ITEM_WIDTH, RAIL_WIDTH};
 
-const ITEM_HEIGHT: f32 = 52.;
+const ITEM_HEIGHT: f32 = 38.;
 const ICON_SIZE: f32 = 20.;
-const LABEL_INSET: f32 = 2.;
-const LABEL_HEIGHT: f32 = 12.;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RailBadge {
@@ -133,8 +131,6 @@ fn item_element(item: &RailItem, active: bool) -> Stateful<Div> {
         .flex_none()
         .items_center()
         .justify_center()
-        .pt(px(2.))
-        .gap(px(4.))
         .rounded(px(10.))
         .cursor_pointer()
         .when(active, |button| button.bg(theme::surface_raised()))
@@ -146,17 +142,6 @@ fn item_element(item: &RailItem, active: bool) -> Stateful<Div> {
         } else {
             icon(item.icon, ICON_SIZE, color)
         })
-        .child(
-            div()
-                .max_w(px(RAIL_ITEM_WIDTH - 2. * LABEL_INSET))
-                .truncate()
-                .h(px(LABEL_HEIGHT))
-                .text_size(px(9.))
-                .line_height(px(LABEL_HEIGHT))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(color)
-                .child(item.label.clone()),
-        )
         .children(badge(item.badge))
         .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
 }
@@ -214,7 +199,7 @@ fn badge(badge: RailBadge) -> Option<Div> {
         RailBadge::None => return None,
         RailBadge::Dot => div()
             .absolute()
-            .top(px(8.))
+            .top(px(6.))
             .left(px(31.))
             .size(px(7.))
             .rounded_full()
@@ -222,7 +207,7 @@ fn badge(badge: RailBadge) -> Option<Div> {
         RailBadge::Count(count) => {
             badge_pill(count, RAIL_BADGE, theme::accent(), theme::on_accent())
                 .absolute()
-                .top(px(5.))
+                .top(px(1.))
                 .left(px(28.))
         }
     })

@@ -7,7 +7,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use store::MessageImportance;
 
-use super::{COMPOSER_BUTTON_INSET, COMPOSER_BUTTON_SIZE, COMPOSER_ICON_SIZE, Composer};
+use super::{COMPOSER_BUTTON_INSET, Composer};
 use crate::delivery_options::{
     DeliveryOption, URGENT_TOO_MANY_MEMBERS, UrgentAvailability, allowed_importance,
     delivery_options, urgent_banner,
@@ -28,8 +28,9 @@ const LABEL_LINE_HEIGHT: f32 = 16.;
 const BANNER_HEIGHT: f32 = 36.;
 const BANNER_PADDING: f32 = 12.;
 const BANNER_TINT: f32 = 0.14;
-pub const LABEL_INSET_X: f32 =
-    COMPOSER_BUTTON_INSET + (COMPOSER_BUTTON_SIZE - COMPOSER_ICON_SIZE) / 2.;
+/// The space the message field leaves before its text.
+const INPUT_TEXT_PADDING: f32 = 6.;
+pub const LABEL_INSET_X: f32 = COMPOSER_BUTTON_INSET + INPUT_TEXT_PADDING;
 
 impl Composer {
     fn urgent_availability(&self, cx: &App) -> UrgentAvailability {

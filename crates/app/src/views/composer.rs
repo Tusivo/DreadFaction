@@ -83,8 +83,8 @@ pub const MENTION_POPUP_TAG: &str = "composer/mention-popup";
 const DEMO_UPLOAD_STEPS: u8 = 10;
 const SEND_DIVIDER_HEIGHT: f32 = 20.;
 const COMPOSER_ICON_SIZE: f32 = 20.;
-const COMPOSER_BUTTON_SIZE: f32 = 32.;
-const COMPOSER_BUTTON_INSET: f32 = 6.;
+const COMPOSER_BUTTON_SIZE: f32 = 28.;
+const COMPOSER_BUTTON_INSET: f32 = 4.;
 pub const COMPOSER_BOX_TAG: &str = "composer";
 pub const COMPOSER_ACTIONS_TAG: &str = "composer/actions";
 

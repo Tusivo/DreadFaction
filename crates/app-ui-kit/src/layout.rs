@@ -1,4 +1,4 @@
-pub const ISLAND_GAP: f32 = 6.;
+pub const ISLAND_GAP: f32 = 4.;
 pub const RAIL_ITEM_WIDTH: f32 = 48.;
 pub const RAIL_WIDTH: f32 = RAIL_ITEM_WIDTH + 2. * ISLAND_GAP;
 /// The chat list's width until the user drags its edge.
