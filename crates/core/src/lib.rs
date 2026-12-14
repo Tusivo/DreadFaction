@@ -23,7 +23,6 @@ mod chat_send;
 mod chat_settings_sync;
 mod cloud_files;
 mod code_languages;
-mod copilot;
 mod default_reactions;
 mod download;
 mod draft;
@@ -122,7 +121,6 @@ pub use card_widgets::{
 };
 pub use card_width::{TargetWidth, WidthClass};
 pub use chat_settings_sync::{store_chat_settings, stored_chat_settings};
-pub use chatsvc::compose_copilot::{Adjustment as ComposeAdjustment, ComposeAction};
 pub use chatsvc::substrate_search;
 pub use chatsvc::{
     ActivityAlert, ChatAccountSettings, ChatNotificationMode, ChatSettingChange,

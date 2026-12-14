@@ -201,6 +201,7 @@ pub struct AppState {
     typing_timer_running: bool,
     pub(crate) sidebar_load: crate::sidebar_load::SidebarLoad,
     pub(crate) warm_chats: crate::warm_chats::WarmChats,
+    pub(crate) recent_sends: HashMap<String, crate::recent_sends::RecentSend>,
     pub local_previews: HashMap<String, LocalPreview>,
     pub quick_view: Option<QuickView>,
     pub manage_team: Option<crate::manage_team::ManageTeam>,
@@ -404,6 +405,7 @@ impl AppState {
             typing_timer_running: false,
             sidebar_load: Default::default(),
             warm_chats: Default::default(),
+            recent_sends: HashMap::new(),
             local_previews: HashMap::new(),
             quick_view: None,
             manage_team: None,
@@ -1620,6 +1622,7 @@ impl AppState {
         if let Ok(sidebar) = self.store.sidebar() {
             self.sidebar = sidebar;
             self.apply_bot_titles();
+            self.apply_recent_sends();
         }
         self.calls_list.invalidate();
         if !self.mode.demo {
@@ -1637,6 +1640,7 @@ impl AppState {
     ) {
         self.sidebar = loaded.sidebar;
         self.apply_bot_titles();
+        self.apply_recent_sends();
         self.calls_list.invalidate();
         let mut presence_changed = false;
         if !self.mode.demo {

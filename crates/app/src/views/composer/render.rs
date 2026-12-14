@@ -385,7 +385,6 @@ impl Render for Composer {
             .children(format_toggle)
             .children(fun)
             .children(attach)
-            .children(self.render_rewrite_button(cx))
             .children(self.render_plus_button(cx));
         // Teams gives a code block the full width and keeps the actions right, beside Send.
         let below_code = self
@@ -837,11 +836,6 @@ impl Render for Composer {
                     cx.stop_propagation();
                     return;
                 }
-                if this.close_rewrite() {
-                    cx.notify();
-                    cx.stop_propagation();
-                    return;
-                }
                 if this.toolbar_requested(cx) && !this.format_bar_open() {
                     this.toolbar_dismissed = Some(this.selection(cx));
                     cx.notify();
@@ -885,7 +879,6 @@ impl Render for Composer {
                     .children(self.render_plus_menu(cx))
                     .children(self.render_attach_menu(cx))
                     .children(self.cloud_picker.as_ref().map(|(picker, _)| picker.clone()))
-                    .children(self.render_rewrite_panel(cx))
                     .child(
                         v_flex()
                             .debug_selector(|| COMPOSER_BOX_TAG.into())

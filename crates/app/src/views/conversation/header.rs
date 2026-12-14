@@ -34,7 +34,6 @@ impl ConversationView {
             return;
         };
         self.channel_details_open = false;
-        self.close_copilot();
         if let Some(panel) = &self.find_panel {
             panel.update(cx, |panel, cx| panel.focus(window, cx));
             return;
@@ -352,9 +351,7 @@ impl ConversationView {
             .children(stack)
             .when(divided, |header| header.child(header_divider()))
             .when(!overflow, |header| {
-                header
-                    .children(self.copilot_button(cx))
-                    .children(self.chat_find_button(cx))
+                header.children(self.chat_find_button(cx))
             })
             .children(self.channel_find_button(cx))
             .when(!overflow, |header| {

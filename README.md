@@ -8,8 +8,6 @@ This will be a very lightweight version of Microslop Beans.
 
 A native Microsoft Teams chat client written in Rust, with one all-black AMOLED theme.
 
-**A fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle.**
-
 [Download](https://github.com/tusivo/DreadFaction/releases/latest) ·
 [What it does](#what-it-does) ·
 [Shortcuts](#keyboard-shortcuts) ·
@@ -25,7 +23,6 @@ A native Microsoft Teams chat client written in Rust, with one all-black AMOLED 
 ## Contents
 
 - [What it does](#what-it-does)
-- [What is different from Rusty Teams](#what-is-different-from-rusty-teams)
 - [Look](#look)
 - [Get it](#get-it)
 - [Updates](#updates)
@@ -51,7 +48,6 @@ A native Microsoft Teams chat client written in Rust, with one all-black AMOLED 
 - Formatting, Markdown, code blocks, tables, links
 - Emoji, GIFs, stickers, mentions and file attachments
 - Drafts and scheduled send
-- Rewrite a draft or ask about a chat with Microsoft Copilot, where your account has it
 
 **Calls and meetings**
 
@@ -71,18 +67,6 @@ Work and school accounts get all of the above. Personal Microsoft accounts get c
 <div align="center">
 <img src="docs/screenshots/calendar.png" alt="Week view of the calendar, shown with made-up demo data" width="900">
 </div>
-
-## What is different from Rusty Teams
-
-| | DreadFaction |
-|---|---|
-| Theme | One AMOLED theme, nothing else to choose |
-| Chat list | Follows the *Comfy* or *Compact* density, like the messages |
-| Calendars | Outlook only. Google, CalDAV and ICS calendars are gone |
-| AI agents and MCP server | Removed. Microsoft Copilot is still there |
-| Mermaid diagrams | Removed from the Markdown preview |
-| Updates | Signed releases from this repository, installed by the app itself |
-| Build | Optimized release build, a single Windows exe |
 
 ## Look
 

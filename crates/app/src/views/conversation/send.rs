@@ -307,6 +307,13 @@ impl ConversationView {
         let conversation_id = current.selection.conversation_id().to_owned();
         let (target, thread_root_id) = self.outbox_route(reply_root.clone());
         let created_at = Utc::now();
+        let line = outgoing
+            .text()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        self.app
+            .update(cx, |state, cx| state.note_sent(&conversation_id, line, cx));
         self.push_pending(
             id.clone(),
             created_at,

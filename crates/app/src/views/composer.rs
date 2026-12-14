@@ -29,7 +29,6 @@ mod drafts;
 mod format_menus;
 pub(crate) mod plus_menu;
 mod post;
-mod rewrite;
 pub use post::SUBJECT_PLACEHOLDER;
 #[cfg(test)]
 pub use post::{
@@ -267,7 +266,6 @@ pub struct Composer {
     caret_before_table: usize,
     caret_text: String,
     importance: store::MessageImportance,
-    rewrite: rewrite::RewritePanel,
     attach_menu: attach_menu::AttachMenu,
     cloud_picker: Option<(Entity<cloud_picker::CloudPicker>, Subscription)>,
     delivery_menu: bool,
@@ -409,7 +407,6 @@ impl Composer {
             caret_before_table: 0,
             caret_text: String::new(),
             importance: store::MessageImportance::Normal,
-            rewrite: rewrite::RewritePanel::default(),
             attach_menu: attach_menu::AttachMenu::default(),
             cloud_picker: None,
             delivery_menu: false,
@@ -809,7 +806,7 @@ impl Composer {
     }
 
     fn side_input_focused(&self, window: &Window, cx: &App) -> bool {
-        self.rewrite.input_focused(window, cx) || self.attach_menu.input_focused(window, cx)
+        self.attach_menu.input_focused(window, cx)
     }
 
     fn cell_has_focus(&self, window: &Window, cx: &App) -> bool {
@@ -991,7 +988,6 @@ impl Composer {
             self.draft_before_edit = None;
             let carry = self.carry_images_into.take().as_deref() == Some(conversation_id);
             self.conversation_id = Some(conversation_id.to_owned());
-            self.close_rewrite();
             self.close_attach_menu(window, cx);
             self.cancel_uploads();
             let dropped = if carry {

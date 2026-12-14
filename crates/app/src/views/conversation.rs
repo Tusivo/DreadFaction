@@ -26,7 +26,6 @@ pub use channel_details::{
     CHANNEL_DETAILS_SHARED_TAG, CHANNEL_DETAILS_TAG,
 };
 pub(crate) mod chat_header_actions;
-mod copilot;
 mod deletes;
 mod detached;
 mod feed;
@@ -91,7 +90,7 @@ use crate::theme;
 use crate::translation::TranslationLine;
 use crate::typing::typing_tooltip;
 use crate::video_player;
-use app_ui_kit::layout::{COMFY_RUNWAY_WIDTH, ISLAND_GAP};
+use app_ui_kit::layout::COMFY_RUNWAY_WIDTH;
 use detached::DetachedWindow;
 use feed::{FeedStash, subject_input};
 use render_env::RenderEnv;
@@ -291,7 +290,6 @@ pub struct ConversationView {
     loading_post: Option<String>,
     pin_index: usize,
     channel_details_open: bool,
-    copilot: copilot::CopilotPane,
     pinned_posts_expanded: bool,
     details_people_expanded: bool,
     channel_details_scroll: ScrollHandle,
@@ -909,7 +907,6 @@ impl ConversationView {
             loading_post: None,
             pin_index: 0,
             channel_details_open: false,
-            copilot: copilot::CopilotPane::default(),
             pinned_posts_expanded: false,
             details_people_expanded: false,
             channel_details_scroll: ScrollHandle::new(),
@@ -1890,7 +1887,6 @@ impl Render for ConversationView {
             scroller.into_any_element()
         };
         let channel_details = self.render_channel_details(cx);
-        let copilot_island = self.render_copilot(cx);
         let find_panel = self.find_panel.clone().filter(|_| !drafting);
         let find_overlays =
             self.header_width(window, cx) < FIND_PANEL_WIDTH + FIND_MIN_TIMELINE_WIDTH;
@@ -1991,23 +1987,13 @@ impl Render for ConversationView {
                 }
             }));
         let root = root.child(crate::inline_video::sentinel());
-        let body = match copilot_island {
-            Some(island) => h_flex()
-                .size_full()
-                .min_w_0()
-                .gap(px(ISLAND_GAP))
-                .child(root)
-                .child(island)
-                .into_any_element(),
-            None => root.into_any_element(),
-        };
         // The slot canvas measures against this box, which fills the view. The
         // pulsing dots are painted by a sibling of the view, not inside it.
         div()
             .relative()
             .size_full()
             .child(typing_view_origin(&self.typing_measure))
-            .child(body)
+            .child(root)
             .into_any_element()
     }
 }

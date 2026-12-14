@@ -12,6 +12,8 @@ use image::{Frame, ImageFormat, ImageReader};
 
 const BUDGET_BYTES: u64 = 48 * MEGABYTE;
 const KEEP_RECENT: Duration = Duration::from_secs(10);
+/// Long enough for the redraw that marks what is still on screen.
+const SETTLE: Duration = Duration::from_secs(1);
 const REPORT_EVERY: Duration = Duration::from_secs(60);
 const MEGABYTE: u64 = 1024 * 1024;
 const PREVIEW_EDGE: u32 = 720;
@@ -77,6 +79,7 @@ struct Entry {
 struct BoundedImages {
     entries: HashMap<u64, Entry>,
     freed_bytes: u64,
+    sweeping: bool,
     last_report: Option<Instant>,
 }
 
@@ -122,7 +125,7 @@ impl BoundedImages {
             && let Some(Ok(image)) = &result
         {
             entry.bytes = decoded_bytes(image);
-            self.trim(now);
+            self.trim(handle, cx);
         }
         result
     }
@@ -148,7 +151,26 @@ impl BoundedImages {
         }
     }
 
-    fn trim(&mut self, now: Instant) {
+    /// Over budget, the window redraws first: a reused part of it does not ask for its pictures
+    /// again, so only a full redraw shows which ones are still on screen.
+    fn trim(&mut self, handle: &Entity<Self>, cx: &mut App) {
+        let total: u64 = self.entries.values().map(|entry| entry.bytes).sum();
+        if total <= BUDGET_BYTES || self.sweeping {
+            return;
+        }
+        self.sweeping = true;
+        cx.refresh_windows();
+        let images = handle.downgrade();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(SETTLE).await;
+            images.update(cx, |images, cx| images.sweep(cx)).ok();
+        })
+        .detach();
+    }
+
+    fn sweep(&mut self, cx: &mut App) {
+        self.sweeping = false;
+        let now = Instant::now();
         let sizes: Vec<(u64, Instant, u64)> = self
             .entries
             .iter()
@@ -156,8 +178,22 @@ impl BoundedImages {
             .collect();
         let mut freed_bytes = 0;
         for key in evictions(sizes, now) {
-            freed_bytes += self.entries.remove(&key).map_or(0, |entry| entry.bytes);
+            let Some(entry) = self.entries.remove(&key) else {
+                continue;
+            };
+            freed_bytes += entry.bytes;
+            let image = match entry.pixels {
+                Pixels::Item(item) => item.get().and_then(Result::ok),
+                Pixels::Decoded(image) => Some(image),
+                Pixels::Decoding { .. } => None,
+            };
+            // Dropping the pixels alone leaves their copy in graphics memory.
+            if let Some(image) = image {
+                cx.drop_image(image, None);
+            }
         }
+        // A window that was not drawn meanwhile must not reuse what pointed at a freed picture.
+        cx.refresh_windows();
         self.freed_bytes += freed_bytes;
         if self
             .last_report
@@ -266,6 +302,50 @@ mod tests {
     fn nothing_goes_under_budget() {
         let now = Instant::now() + Duration::from_secs(600);
         assert!(evictions(vec![(1, now - Duration::from_secs(300), MEGABYTE)], now).is_empty());
+    }
+
+    #[gpui_kit::test]
+    fn a_dropped_picture_leaves_graphics_memory_too(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::{IntoElement as _, Styled as _, img, point, px, size};
+
+        let visual = cx.add_empty_window();
+        let picture = Arc::new(RenderImage::new(vec![Frame::new(image::RgbaImage::new(
+            4, 4,
+        ))]));
+        let shown = picture.clone();
+        visual.draw(
+            point(px(0.), px(0.)),
+            size(px(64.), px(64.)),
+            move |_, _| {
+                img(ImageSource::Render(shown))
+                    .size(px(4.))
+                    .into_any_element()
+            },
+        );
+        assert!(visual.update(|window, _| window.has_image_atlas_entry(&picture)));
+
+        let images = visual.update(|_, cx| cx.new(|_| BoundedImages::default()));
+        let Some(long_ago) = Instant::now().checked_sub(KEEP_RECENT * 2) else {
+            return;
+        };
+        visual.update(|_, cx| {
+            images.update(cx, |images, _| {
+                images.entries.insert(
+                    1,
+                    Entry {
+                        pixels: Pixels::Decoded(picture.clone()),
+                        last_use: long_ago,
+                        bytes: BUDGET_BYTES + 1,
+                    },
+                );
+            })
+        });
+        // From the app, as the timer does: a window being updated is not among those cleared.
+        visual
+            .cx
+            .update(|cx| images.update(cx, |images, cx| images.sweep(cx)));
+        visual.run_until_parked();
+        assert!(!visual.update(|window, _| window.has_image_atlas_entry(&picture)));
     }
 
     #[test]
