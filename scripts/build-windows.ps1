@@ -36,9 +36,13 @@ Pop-Location
 if ($dllExit -ne 0) { throw "onnxruntime.dll build failed with exit code $dllExit" }
 $env:CALLING_ONNXRUNTIME_DLL = (Join-Path $root 'tools\onnxruntime-dll\target\release\onnxruntime.dll') -replace '\\', '/'
 
+# The path override rewrites Cargo.lock, so put the committed one back afterwards.
+$lock = [IO.File]::ReadAllBytes((Join-Path $root 'Cargo.lock'))
 $patchedForCargo = $patched -replace '\\', '/'
 cargo build -p app --release --config "patch.crates-io.gpui-pre-windows.path='$patchedForCargo'"
-Invoke-Checked 'app build'
+$appExit = $LASTEXITCODE
+[IO.File]::WriteAllBytes((Join-Path $root 'Cargo.lock'), $lock)
+if ($appExit -ne 0) { throw "app build failed with exit code $appExit" }
 $version = ($metadata.packages | Where-Object { $_.name -eq 'app' } | Select-Object -First 1).version
 $dist = Join-Path $root 'target\dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
