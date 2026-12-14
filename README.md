@@ -10,51 +10,180 @@ A native Microsoft Teams chat client written in Rust, with one all-black AMOLED 
 
 **A fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle.**
 
+[Download](https://github.com/tusivo/DreadFaction/releases/latest) ·
+[What it does](#what-it-does) ·
+[Shortcuts](#keyboard-shortcuts) ·
+[Build](#build)
+
+<img src="docs/screenshots/chat.png" alt="Chat list and conversation, shown with made-up demo data" width="900">
+
 </div>
 
 > Unofficial. Not affiliated with or endorsed by Microsoft. It uses the same web APIs as the
 > Teams web app, which can change at any time.
 
+## Contents
+
+- [What it does](#what-it-does)
+- [What is different from Rusty Teams](#what-is-different-from-rusty-teams)
+- [Look](#look)
+- [Get it](#get-it)
+- [Updates](#updates)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Your data](#your-data)
+- [Build](#build)
+- [Project layout](#project-layout)
+- [Credit](#credit)
+
 ## What it does
 
-- Chats, group chats, teams and channels with posts, threads, pins, folders and unread tracking
-- Rich composer: formatting, Markdown, emoji, GIFs, stickers, mentions, scheduled send, drafts
-- Voice and video calls, meetings, screen sharing, background effects
-- Outlook calendar, activity feed, search over a local cache
-- Notifications, tray icon, multiple accounts
+**Chat**
+
+- One-to-one chats, group chats, teams and channels with posts and threads
+- Pins, folders, favourites, saved messages, unread tracking and chat list filters
+- Reactions, replies, forwarding, editing and translation of messages
+- Search over chats, people and channels, backed by a local cache
+
+**Writing**
+
+- Formatting, Markdown, code blocks, tables, links
+- Emoji, GIFs, stickers, mentions and file attachments
+- Drafts and scheduled send
+- Rewrite a draft or ask about a chat with Microsoft Copilot, where your account has it
+
+**Calls and meetings**
+
+- Voice and video calls, meetings and screen sharing
+- Background blur and effects, noise suppression
+- Live captions, raise hand, lobby, hold to talk
+
+**Everything else**
+
+- Outlook calendar and activity feed
+- Desktop notifications and a tray icon
+- Several accounts: start the app with `--account work` to keep a second one apart
+- English, German, Spanish, French, Italian, Dutch, Polish and Brazilian Portuguese
+
+Work and school accounts get all of the above. Personal Microsoft accounts get chat only.
+
+<div align="center">
+<img src="docs/screenshots/calendar.png" alt="Week view of the calendar, shown with made-up demo data" width="900">
+</div>
+
+## What is different from Rusty Teams
+
+| | DreadFaction |
+|---|---|
+| Theme | One AMOLED theme, nothing else to choose |
+| Chat list | Follows the *Comfy* or *Compact* density, like the messages |
+| Calendars | Outlook only. Google, CalDAV and ICS calendars are gone |
+| AI agents and MCP server | Removed. Microsoft Copilot is still there |
+| Mermaid diagrams | Removed from the Markdown preview |
+| Updates | Signed releases from this repository, installed by the app itself |
+| Build | Fully optimized release build, a single Windows exe |
 
 ## Look
 
-- One AMOLED theme: pure black background, soft off-white text, a muted accent
+- Pure black background, soft off-white text, a muted accent
 - **Settings → Chats → Message density**: *Comfy* gives roomy messages and a roomy chat list,
   *Compact* tightens both
-- Two app icons
+- Two app icons, *DreadFaction* and *Ember*, under **Settings → Appearance**
 
 ## Get it
 
-Download `DreadFaction-<version>-windows-amd64.exe` from
-[Releases](https://github.com/tusivo/DreadFaction/releases). It is a single file: put it in any
-folder you can write to and run it. There is no installer.
+You need Windows and the Microsoft Edge WebView2 runtime, which Windows 11 includes. The app
+uses it for signing in.
 
-It needs the Microsoft Edge WebView2 runtime, which Windows 11 includes, for signing in.
+1. Download `DreadFaction-<version>-windows-amd64.exe` from
+   [Releases](https://github.com/tusivo/DreadFaction/releases/latest).
+2. Put it in any folder you can write to. There is no installer.
+3. Run it and sign in with your Microsoft account.
 
-Updates: the app checks this repository's releases, and **Settings → General** has a
-*Check now* button. It replaces its own exe and restarts.
+Windows may show a SmartScreen warning, because the exe has no Windows code-signing
+certificate. Choose **More info**, then **Run anyway**.
+
+To try it without an account, start it with made-up data:
+
+```powershell
+.\DreadFaction-<version>-windows-amd64.exe --demo
+```
+
+## Updates
+
+The app looks for a new release shortly after it starts and every six hours after that. It
+installs one only when you are idle: the window is in the background, nothing is typed or
+sending, and you are not in a call. Then it restarts.
+
+**Settings → General** has a *Check now* button and a switch to turn automatic updates off.
+
+Releases are signed. The app installs an update only when its `.sig` file matches
+[release-public-key.txt](release-public-key.txt).
+
+## Keyboard shortcuts
+
+Press **Ctrl+.** in the app for the full list.
+
+| Keys | Action |
+|---|---|
+| Ctrl+K | Search and switch chats |
+| Ctrl+N | New chat |
+| Ctrl+, | Settings |
+| Ctrl+1, 2, 3, 5 | Activity, Chats, Channels, Calls |
+| Ctrl+Shift+4 | Calendar |
+| Alt+Up, Alt+Down | Previous, next chat or channel |
+| Ctrl+F | Find in chat |
+| Ctrl+Up | Edit your last message |
+| Ctrl+Shift+Enter | Schedule send |
+| Ctrl+Shift+M | Mute or unmute |
+| Ctrl+Shift+O | Camera on or off |
+| Ctrl+Shift+H | Hang up or leave |
+| Ctrl+Space | Hold to talk while muted |
+
+## Your data
+
+The app keeps its sign-in, cache and settings in `%APPDATA%\DreadFaction` and
+`%LOCALAPPDATA%\DreadFaction`.
+
+To remove the app, turn off **Auto-start** in Settings if you switched it on, quit the app from
+the tray, then delete the exe and those two folders.
 
 ## Build
 
-Rust (stable, MSVC), Visual Studio Build Tools with a Windows SDK, and git:
+You need Rust (stable, MSVC), Visual Studio Build Tools with a Windows SDK, and git.
 
 ```powershell
 pwsh scripts/build-windows.ps1
 ```
 
-Releases are signed: the app installs an update only when its `.sig` matches
-[release-public-key.txt](release-public-key.txt). The release workflow signs with the
-`RELEASE_SIGNING_KEY` repository secret.
+The exe lands in `target\dist`. A full release build takes about 15 minutes on a desktop PC.
 
-The exe lands in `target\dist`. `teams.exe --demo` (in `target\release`) opens the app with
-made-up data and no account.
+Run it from source with demo data:
+
+```powershell
+cargo run -p app -- --demo
+```
+
+Test the crate you changed:
+
+```powershell
+cargo test -p app
+```
+
+To publish a release, set the version in `Cargo.toml` and push a matching tag such as
+`v1.2.3`. The release workflow builds, signs with the `RELEASE_SIGNING_KEY` repository secret,
+and publishes.
+
+## Project layout
+
+| Folder | What is in it |
+|---|---|
+| `crates/app` | Windows, views and settings screens |
+| `crates/app-state` | What the screens show, and demo data |
+| `crates/core` | Sync, sending and message handling |
+| `crates/chatsvc`, `crates/graph`, `crates/session` | Talking to Microsoft's services |
+| `crates/calling` | Audio, video and screen sharing |
+| `crates/store` | The local database |
+| `vendor` | Patched third-party code |
 
 ## Credit
 

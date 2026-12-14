@@ -8,6 +8,8 @@ docs/design/*
 docs/design/islands/*
 !docs/design/islands/SPEC.md
 !docs/decisions/
+!docs/screenshots/
+!docs/screenshots/**
 !docs/decisions/**
 !docs/build-windows.md
 !docs/research/
