@@ -8,6 +8,8 @@ This will be a very lightweight version of Microslop Beans.
 
 A native Microsoft Teams chat client written in Rust, with one all-black AMOLED theme.
 
+**A fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle.**
+
 </div>
 
 > Unofficial. Not affiliated with or endorsed by Microsoft. It uses the same web APIs as the
