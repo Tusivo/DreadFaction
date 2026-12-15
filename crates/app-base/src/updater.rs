@@ -6,7 +6,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const POLL_INTERVAL: Duration = Duration::from_secs(15);
 
@@ -28,6 +28,10 @@ const CLEANUP_ATTEMPTS: u32 = 30;
 const CLEANUP_INTERVAL: Duration = Duration::from_secs(1);
 const QUIT_GRACE: Duration = Duration::from_secs(3);
 const PREVIOUS_EXIT_TIMEOUT: Duration = Duration::from_secs(30);
+const HELD_TIMEOUT: Duration = Duration::from_secs(60);
+const HELD_INTERVAL: Duration = Duration::from_millis(250);
+/// Windows's code for a file that another program has open.
+const SHARING_VIOLATION: i32 = 32;
 
 pub fn running_version() -> &'static str {
     crate::version::build_version()
@@ -118,6 +122,50 @@ impl FileSystem for RealFileSystem {
     }
 }
 
+/// Waits while another program has a file open. Endpoint management and virus scanners read a
+/// program for some seconds after it starts as administrator, and it cannot be renamed until then.
+struct Patient<'a> {
+    files: &'a dyn FileSystem,
+    deadline: Instant,
+}
+
+impl<'a> Patient<'a> {
+    fn new(files: &'a dyn FileSystem, timeout: Duration) -> Self {
+        Patient {
+            files,
+            deadline: Instant::now() + timeout,
+        }
+    }
+
+    fn retry(&self, operation: impl Fn() -> io::Result<()>) -> io::Result<()> {
+        loop {
+            match operation() {
+                Err(error)
+                    if error.raw_os_error() == Some(SHARING_VIOLATION)
+                        && Instant::now() < self.deadline =>
+                {
+                    std::thread::sleep(HELD_INTERVAL);
+                }
+                result => return result,
+            }
+        }
+    }
+}
+
+impl FileSystem for Patient<'_> {
+    fn exists(&self, path: &Path) -> bool {
+        self.files.exists(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.retry(|| self.files.rename(from, to))
+    }
+
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        self.retry(|| self.files.remove_file(path))
+    }
+}
+
 pub fn swap_plan(paths: &UpdatePaths) -> Vec<FileOperation> {
     vec![
         FileOperation::RemoveIfExists(paths.old_exe.clone()),
@@ -158,16 +206,18 @@ fn apply_operation(files: &dyn FileSystem, operation: &FileOperation) -> io::Res
     }
 }
 
-/// Runs the plan. On failure undoes the completed renames and returns the error.
+/// Runs the plan. On failure undoes the completed renames and returns the error, which keeps its
+/// Windows error code.
 pub fn apply_plan(
     files: &dyn FileSystem,
     plan: &[FileOperation],
-) -> Result<Vec<FileOperation>, String> {
+) -> io::Result<Vec<FileOperation>> {
     let mut completed = Vec::new();
     for operation in plan {
         if let Err(error) = apply_operation(files, operation) {
             roll_back(files, &completed);
-            return Err(format!("{operation:?}: {error}"));
+            log::warn!("update: {operation:?} failed: {error}");
+            return Err(error);
         }
         completed.push(operation.clone());
     }
@@ -248,34 +298,90 @@ pub fn install_and_relaunch(paths: &UpdatePaths) -> Result<(), String> {
         return relaunch(&paths.exe).map_err(|error| format!("Start: {error}"));
     }
     let files = RealFileSystem;
-    let completed = apply_plan(&files, &swap_plan(paths))?;
+    let completed = apply_plan(&files, &swap_plan(paths))
+        .map_err(|error| format!("replacing the program files: {error}"))?;
     relaunch(&paths.exe).map_err(|error| {
         roll_back(&files, &completed);
         format!("Start: {error}")
     })
 }
 
+/// The steps of the elevated install, in order.
+const APPLY_STEPS: [&str; 4] = [
+    "preparing the update folder",
+    "copying the download",
+    "checking its signature",
+    "replacing the program files",
+];
+/// Leaves room below a step's number for the Windows error code.
+const STEP_UNIT: u32 = 100_000;
+
+/// Why the elevated copy could not install. It reports back through its exit code alone, so that it
+/// never writes as administrator into a folder the user can change.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ApplyFailure {
+    /// Position in [`APPLY_STEPS`], counted from 1.
+    step: u32,
+    os_error: Option<i32>,
+    pub detail: String,
+}
+
+impl ApplyFailure {
+    fn io(step: u32, error: &io::Error) -> Self {
+        ApplyFailure {
+            step,
+            os_error: error.raw_os_error(),
+            detail: format!("{}: {error}", APPLY_STEPS[step as usize - 1]),
+        }
+    }
+
+    pub fn exit_code(&self) -> u32 {
+        let os_error = self.os_error.and_then(|code| u32::try_from(code).ok());
+        self.step * STEP_UNIT + os_error.filter(|code| *code < STEP_UNIT).unwrap_or(0)
+    }
+}
+
+/// What the app says about the exit code of an elevated copy that failed.
+pub fn describe_apply_exit(code: u32) -> String {
+    let step = (code / STEP_UNIT)
+        .checked_sub(1)
+        .and_then(|index| APPLY_STEPS.get(index as usize));
+    match (step, code % STEP_UNIT) {
+        (Some(step), 0) => format!("the update could not be installed while {step}"),
+        (Some(step), os_error) => format!(
+            "the update could not be installed while {step}: {}",
+            io::Error::from_raw_os_error(os_error as i32)
+        ),
+        (None, _) => format!("the update could not be installed (code {code:#x})"),
+    }
+}
+
 /// What the elevated copy does. `downloaded` sits where any program of the user can change it, so
 /// it is copied beside the installed app first and the signature is checked on that copy.
-pub fn apply_downloaded(installed_exe: &Path, downloaded: &Path) -> Result<(), String> {
+pub fn apply_downloaded(installed_exe: &Path, downloaded: &Path) -> Result<(), ApplyFailure> {
     if !crate::release_signature::required() {
-        return Err("this build cannot check an update's signature".to_owned());
+        return Err(ApplyFailure {
+            step: 3,
+            os_error: None,
+            detail: "this build cannot check an update's signature".to_owned(),
+        });
     }
     let paths = UpdatePaths::beside(installed_exe);
-    let directory = paths
-        .update_exe
-        .parent()
-        .ok_or_else(|| "no update directory".to_owned())?;
-    let text = |error: io::Error| error.to_string();
-    std::fs::create_dir_all(directory).map_err(text)?;
-    std::fs::copy(downloaded, &paths.update_exe).map_err(text)?;
+    let directory = paths.update_exe.parent().unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(directory).map_err(|error| ApplyFailure::io(1, &error))?;
+    std::fs::copy(downloaded, &paths.update_exe).map_err(|error| ApplyFailure::io(2, &error))?;
     std::fs::copy(
         crate::release_signature::signature_path(downloaded),
         crate::release_signature::signature_path(&paths.update_exe),
     )
-    .map_err(text)?;
-    crate::release_signature::verify_file(&paths.update_exe)?;
-    apply_plan(&RealFileSystem, &swap_plan(&paths))?;
+    .map_err(|error| ApplyFailure::io(2, &error))?;
+    crate::release_signature::verify_file(&paths.update_exe).map_err(|detail| ApplyFailure {
+        step: 3,
+        os_error: None,
+        detail,
+    })?;
+    let files = Patient::new(&RealFileSystem, HELD_TIMEOUT);
+    apply_plan(&files, &swap_plan(&paths)).map_err(|error| ApplyFailure::io(4, &error))?;
     Ok(())
 }
 
@@ -355,7 +461,7 @@ mod platform {
         if code == 0 {
             Ok(())
         } else {
-            Err("the update could not be installed".to_owned())
+            Err(super::describe_apply_exit(code))
         }
     }
 
@@ -436,6 +542,27 @@ pub fn clean_up_old_binary() {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn the_exit_code_of_the_elevated_copy_names_the_step_and_windows_error() {
+        let denied = io::Error::from_raw_os_error(5);
+        let failure = ApplyFailure::io(4, &denied);
+        assert_eq!(failure.exit_code(), 400_005);
+        assert_eq!(
+            describe_apply_exit(failure.exit_code()),
+            format!(
+                "the update could not be installed while replacing the program files: {denied}"
+            )
+        );
+        assert_eq!(
+            describe_apply_exit(300_000),
+            "the update could not be installed while checking its signature"
+        );
+        assert_eq!(
+            describe_apply_exit(0xc000_0005),
+            "the update could not be installed (code 0xc0000005)"
+        );
+    }
 
     #[test]
     fn update_needs_a_different_version_and_an_exe() {
@@ -540,11 +667,51 @@ mod tests {
             fail_on: paths.update_exe.clone(),
         };
         let error = apply_plan(&files, &swap_plan(&paths)).unwrap_err();
-        assert!(error.contains("locked"));
+        assert!(error.to_string().contains("locked"));
         assert_eq!(fs::read_to_string(&paths.exe).unwrap(), "old");
         assert!(!paths.old_exe.exists());
         assert_eq!(fs::read_to_string(&paths.update_exe).unwrap(), "new");
         assert!(paths.version_file.exists());
+    }
+
+    /// Opens `path` as a scanner does: others may read it, but not rename or remove it.
+    #[cfg(windows)]
+    fn hold(path: &Path) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(path)
+            .unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_program_file_held_for_a_moment_is_waited_for() {
+        let directory = tempfile::tempdir().unwrap();
+        let paths = install(directory.path());
+        let held = hold(&paths.exe);
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(1));
+            drop(held);
+        });
+        let files = Patient::new(&RealFileSystem, Duration::from_secs(20));
+        apply_plan(&files, &swap_plan(&paths)).unwrap();
+        release.join().unwrap();
+        assert_eq!(fs::read_to_string(&paths.exe).unwrap(), "new");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn waiting_for_a_held_file_gives_up_and_leaves_the_app_in_place() {
+        let directory = tempfile::tempdir().unwrap();
+        let paths = install(directory.path());
+        let _held = hold(&paths.exe);
+        let files = Patient::new(&RealFileSystem, Duration::from_millis(600));
+        let error = apply_plan(&files, &swap_plan(&paths)).unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(SHARING_VIOLATION));
+        assert_eq!(fs::read_to_string(&paths.exe).unwrap(), "old");
+        assert!(!paths.old_exe.exists());
     }
 
     #[test]

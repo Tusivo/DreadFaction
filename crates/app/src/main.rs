@@ -277,12 +277,17 @@ fn apply_update_and_exit() {
         (Ok(exe), Some(downloaded)) => {
             updater::apply_downloaded(&exe, std::path::Path::new(&downloaded))
         }
-        _ => Err("nothing to install".to_owned()),
+        // Any code but 0 reads as a failure.
+        _ => std::process::exit(1),
     };
-    if let Err(error) = &result {
-        eprintln!("{error}");
-    }
-    std::process::exit(i32::from(result.is_err()));
+    let code = match result {
+        Ok(()) => 0,
+        Err(failure) => {
+            eprintln!("{}", failure.detail);
+            failure.exit_code() as i32
+        }
+    };
+    std::process::exit(code);
 }
 
 fn main() {

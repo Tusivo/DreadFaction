@@ -333,7 +333,7 @@ install:
   restart_now: Jetzt neu starten
   open_release: Release öffnen
   up_to_date: DreadFaction ist aktuell
-  update_failed: "Update-Prüfung fehlgeschlagen: %{detail}"
+  update_failed: "Update fehlgeschlagen: %{detail}"
 calls:
   notice:
     not_connected: Noch nicht mit Teams verbunden

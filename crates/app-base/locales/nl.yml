@@ -310,7 +310,7 @@ install:
   restart_now: Nu opnieuw starten
   open_release: Versie openen
   up_to_date: DreadFaction is bijgewerkt
-  update_failed: "Controleren op updates is mislukt: %{detail}"
+  update_failed: "Bijwerken is mislukt: %{detail}"
 calls:
   notice:
     not_connected: Nog niet verbonden met Teams
