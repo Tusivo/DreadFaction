@@ -7,7 +7,7 @@ use libwebrtc::desktop_capturer::{
     PortalPickerEvent, WindowsCaptureMethod,
 };
 use libwebrtc::native::yuv_helper::{argb_scale, argb_to_i420};
-use libwebrtc::video_frame::I420Buffer;
+use libwebrtc::video_frame::{I420Buffer, VideoBuffer};
 
 use crate::capture::Capture;
 use crate::error::{Error, Result};
@@ -92,6 +92,84 @@ fn looks_black(bytes: &[u8], width: u32, height: u32, stride: u32) -> bool {
             bytes[at].max(bytes[at + 1]).max(bytes[at + 2]) <= 2
         })
     })
+}
+
+/// How long a still screen may go without a new picture before the last one is sent
+/// again. Windows only delivers pictures when the screen changes, so a still screen
+/// would send nothing, and a viewer who joins or asks for a fresh key picture later
+/// would see a blank share until something moved.
+const REPEAT_AFTER: Duration = Duration::from_millis(400);
+
+/// The last picture sent and when, so a still screen keeps being sent.
+type LastPicture = Arc<Mutex<Option<(I420Buffer, Instant)>>>;
+
+fn copy_plane(
+    source: &[u8],
+    source_stride: usize,
+    target: &mut [u8],
+    target_stride: usize,
+    width: usize,
+    rows: usize,
+) {
+    for row in 0..rows {
+        let from = row * source_stride;
+        let to = row * target_stride;
+        target[to..to + width].copy_from_slice(&source[from..from + width]);
+    }
+}
+
+fn copy_i420(buffer: &I420Buffer) -> I420Buffer {
+    let (width, height) = (buffer.width() as usize, buffer.height() as usize);
+    let mut copy = I420Buffer::new(width as u32, height as u32);
+    let (stride_y, stride_u, stride_v) = buffer.strides();
+    let (copy_stride_y, copy_stride_u, copy_stride_v) = copy.strides();
+    let (plane_y, plane_u, plane_v) = buffer.data();
+    let (target_y, target_u, target_v) = copy.data_mut();
+    let (half_width, half_height) = (width.div_ceil(2), height.div_ceil(2));
+    copy_plane(
+        plane_y,
+        stride_y as usize,
+        target_y,
+        copy_stride_y as usize,
+        width,
+        height,
+    );
+    copy_plane(
+        plane_u,
+        stride_u as usize,
+        target_u,
+        copy_stride_u as usize,
+        half_width,
+        half_height,
+    );
+    copy_plane(
+        plane_v,
+        stride_v as usize,
+        target_v,
+        copy_stride_v as usize,
+        half_width,
+        half_height,
+    );
+    copy
+}
+
+/// Sends the last picture again once the screen has been still for a moment.
+fn repeat_still_picture(
+    last: &LastPicture,
+    deliver: &Arc<Mutex<impl FnMut(I420Buffer) + Send + 'static>>,
+) {
+    let repeat = last.lock().ok().and_then(|mut slot| {
+        let (picture, at) = slot.as_mut()?;
+        (at.elapsed() >= REPEAT_AFTER).then(|| {
+            *at = Instant::now();
+            copy_i420(picture)
+        })
+    });
+    if let Some(picture) = repeat
+        && let Ok(mut deliver) = deliver.lock()
+    {
+        deliver(picture);
+    }
 }
 
 /// Counts black pictures in a row, so the capture can change method.
@@ -425,10 +503,11 @@ pub fn start_screen_capture(
         let deliver = Arc::new(Mutex::new(deliver));
         let gone_since: Arc<Mutex<Option<Instant>>> = Arc::default();
         let black = Arc::new(BlackWatch::default());
+        let last: LastPicture = Arc::default();
         let methods = capture_methods(wanted.kind);
         let mut method_index = 0;
         let open = |method: WindowsCaptureMethod| {
-            open_share_capturer(&wanted, method, &deliver, &gone_since, &black)
+            open_share_capturer(&wanted, method, &deliver, &gone_since, &black, &last)
         };
         let mut capturer = match open(methods[0]) {
             Ok(capturer) => capturer,
@@ -463,6 +542,7 @@ pub fn start_screen_capture(
             }
             pump_messages();
             capturer.capture_frame();
+            repeat_still_picture(&last, &deliver);
             let period = Duration::from_secs(1) / fps.load(Ordering::Relaxed).max(1);
             sleeper.sleep_until(started + period);
         }
@@ -479,6 +559,7 @@ fn open_share_capturer(
     deliver: &Arc<Mutex<impl FnMut(I420Buffer) + Send + 'static>>,
     gone_since: &Arc<Mutex<Option<Instant>>>,
     black: &Arc<BlackWatch>,
+    last: &LastPicture,
 ) -> std::result::Result<DesktopCapturer, String> {
     let source = sources_with(wanted.kind, method)
         .into_iter()
@@ -487,7 +568,12 @@ fn open_share_capturer(
         .ok_or_else(|| "the shared source is gone".to_owned())?;
     let mut capturer = capturer_with(wanted.kind, method)
         .ok_or_else(|| "screen capture is not available".to_owned())?;
-    let (deliver, gone_mark, black) = (deliver.clone(), gone_since.clone(), black.clone());
+    let (deliver, gone_mark, black, last) = (
+        deliver.clone(),
+        gone_since.clone(),
+        black.clone(),
+        last.clone(),
+    );
     capturer.start_capture(Some(source), move |result| {
         let frame = match result {
             Ok(frame) => frame,
@@ -505,10 +591,13 @@ fn open_share_capturer(
         }
         let (width, height) = (frame.width() as u32 & !1, frame.height() as u32 & !1);
         black.note(looks_black(frame.data(), width, height, frame.stride()));
-        if let Some(picture) = share_frame(frame.data(), width, height, frame.stride())
-            && let Ok(mut deliver) = deliver.lock()
-        {
-            deliver(picture);
+        if let Some(picture) = share_frame(frame.data(), width, height, frame.stride()) {
+            if let Ok(mut slot) = last.lock() {
+                *slot = Some((copy_i420(&picture), Instant::now()));
+            }
+            if let Ok(mut deliver) = deliver.lock() {
+                deliver(picture);
+            }
         }
     });
     Ok(capturer)
@@ -792,6 +881,55 @@ pub(crate) fn start_portal_capture(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_copied_picture_keeps_its_pixels_and_size() {
+        let mut original = super::I420Buffer::new(6, 4);
+        let (stride_y, _, _) = original.strides();
+        let (plane_y, plane_u, plane_v) = original.data_mut();
+        for (index, value) in plane_y.iter_mut().enumerate() {
+            *value = (index % 251) as u8;
+        }
+        plane_u.fill(60);
+        plane_v.fill(200);
+        let copy = super::copy_i420(&original);
+        assert_eq!((copy.width(), copy.height()), (6, 4));
+        let (copy_stride_y, _, _) = copy.strides();
+        let (copied_y, copied_u, copied_v) = copy.data();
+        let (source_y, _, _) = original.data();
+        for row in 0..4usize {
+            let source = &source_y[row * stride_y as usize..][..6];
+            let target = &copied_y[row * copy_stride_y as usize..][..6];
+            assert_eq!(source, target);
+        }
+        assert_eq!(copied_u[0], 60);
+        assert_eq!(copied_v[0], 200);
+    }
+
+    #[test]
+    fn a_still_screen_is_sent_again_only_after_a_pause() {
+        use std::sync::{Arc, Mutex};
+        let sent = Arc::new(Mutex::new(0));
+        let count = sent.clone();
+        let deliver = Arc::new(Mutex::new(move |_: super::I420Buffer| {
+            *count.lock().unwrap() += 1;
+        }));
+        let last: super::LastPicture = Arc::default();
+        super::repeat_still_picture(&last, &deliver);
+        assert_eq!(*sent.lock().unwrap(), 0, "nothing to repeat yet");
+        *last.lock().unwrap() = Some((super::I420Buffer::new(4, 4), std::time::Instant::now()));
+        super::repeat_still_picture(&last, &deliver);
+        assert_eq!(*sent.lock().unwrap(), 0, "too soon");
+        std::thread::sleep(super::REPEAT_AFTER + std::time::Duration::from_millis(50));
+        super::repeat_still_picture(&last, &deliver);
+        assert_eq!(*sent.lock().unwrap(), 1);
+        super::repeat_still_picture(&last, &deliver);
+        assert_eq!(
+            *sent.lock().unwrap(),
+            1,
+            "the clock restarts after a repeat"
+        );
+    }
+
     #[test]
     fn a_zeroed_picture_looks_black_but_any_light_does_not() {
         let mut bytes = vec![0u8; 64 * 64 * 4];
