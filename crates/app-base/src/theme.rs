@@ -6,7 +6,9 @@ use gpui_kit::*;
 
 mod palette;
 
-pub use palette::{AMOLED, Palette, active_palette as palette};
+pub use palette::{
+    AMOLED, LIGHT, Palette, active_palette as palette, build, build_for, set_active,
+};
 
 const FONT_FAMILY: &str = "Google Sans Flex";
 const MONO_FAMILIES: [&str; 2] = ["Cascadia Code", "Consolas"];
@@ -60,7 +62,12 @@ pub fn apply(cx: &mut App) {
         .iter()
         .find(|family| installed.iter().any(|name| name == *family))
         .map(|family| SharedString::from(*family));
-    Theme::change(ThemeMode::Dark, None, cx);
+    let mode = if palette().light {
+        ThemeMode::Light
+    } else {
+        ThemeMode::Dark
+    };
+    Theme::change(mode, None, cx);
     Theme::update(cx, |theme| {
         theme.font_family = FONT_FAMILY.into();
         theme.font_size = px(BASE_FONT_SIZE);

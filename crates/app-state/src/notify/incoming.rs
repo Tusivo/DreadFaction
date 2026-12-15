@@ -9,6 +9,7 @@ use crate::app_state::chat_title;
 
 const RECENT_WINDOW: usize = 20;
 const FILE_FALLBACK: &str = "File";
+const MEETING_STARTED: &str = "started the meeting";
 const LATE_ARRIVALS_KEPT: usize = 500;
 
 #[derive(Default)]
@@ -90,6 +91,10 @@ impl IncomingTracker {
             }
             self.watermarks
                 .insert(record.conversation_id.clone(), record.created_at);
+            if let Some(started) = meeting_started(&record, store, sidebar, my_user_id) {
+                incoming.push(started);
+                continue;
+            }
             if record.deleted
                 || record.call_event_json.is_some()
                 || is_own(&record, my_user_id)
@@ -103,6 +108,40 @@ impl IncomingTracker {
         }
         incoming
     }
+}
+
+/// Teams tells you when someone starts a meeting from your calendar. The meeting chat gets a
+/// "call started" entry then. It is shown even if you have not joined the meeting before, which
+/// is what "Mute until I join" holds back for ordinary chat messages.
+fn meeting_started(
+    record: &MessageRecord,
+    store: &Store,
+    sidebar: &Sidebar,
+    my_user_id: Option<&str>,
+) -> Option<Incoming> {
+    let event = teams_core::CallEvent::from_json(record.call_event_json.as_deref()?)?;
+    if event.phase != teams_core::CallPhase::Started
+        || event.call_type != teams_core::CallType::Meeting
+        || record.deleted
+        || is_own(record, my_user_id)
+        || event.initiated_by(my_user_id)
+    {
+        return None;
+    }
+    let mut incoming = build_incoming(record, store, sidebar, my_user_id)?;
+    if !incoming.chat.meeting {
+        return None;
+    }
+    incoming.chat.participated = true;
+    incoming.mentions_me = false;
+    if event.initiator_id.is_some() {
+        incoming.sender_id = event.initiator_id;
+    }
+    if let Some(name) = event.initiator_name.filter(|name| !name.trim().is_empty()) {
+        incoming.sender_name = name;
+    }
+    incoming.preview = Preview::Text(MEETING_STARTED.to_owned());
+    Some(incoming)
 }
 
 fn is_own(record: &MessageRecord, my_user_id: Option<&str>) -> bool {
@@ -533,6 +572,75 @@ mod tests {
         let message = record("group", "u1", Utc::now(), "hi");
         let incoming = build_incoming(&message, &store, &with_meeting, Some("me")).unwrap();
         assert!(incoming.chat.participated);
+    }
+
+    #[test]
+    fn someone_starting_a_meeting_on_my_calendar_notifies_me() {
+        let start = Utc::now();
+        let mut with_meeting = sidebar();
+        with_meeting.chats[1].kind = "meeting".into();
+        let store = Store::open_in_memory().unwrap();
+        let started = |initiator: &str, phase, kind| {
+            let mut event = record("group", "", start + Duration::seconds(5), "");
+            event.message_id = format!("call-{initiator}");
+            event.sender_id = None;
+            event.call_event_json = Some(
+                teams_core::CallEvent {
+                    phase,
+                    call_type: kind,
+                    call_id: "c".to_owned(),
+                    duration_seconds: None,
+                    initiator_id: Some(initiator.to_owned()),
+                    initiator_name: Some("Ada Lovelace".to_owned()),
+                    participant_ids: Vec::new(),
+                    participant_names: Vec::new(),
+                    recording: None,
+                }
+                .to_json(),
+            );
+            event
+        };
+        let found = |event: MessageRecord| {
+            IncomingTracker::new(start).fresh(vec![event], &store, &with_meeting, Some("me"))
+        };
+        let others = found(started(
+            "u1",
+            teams_core::CallPhase::Started,
+            teams_core::CallType::Meeting,
+        ));
+        assert_eq!(others.len(), 1);
+        assert_eq!(others[0].sender_name, "Ada Lovelace");
+        assert_eq!(others[0].preview, Preview::Text(MEETING_STARTED.into()));
+        assert!(others[0].chat.participated);
+        let mine = found(started(
+            "me",
+            teams_core::CallPhase::Started,
+            teams_core::CallType::Meeting,
+        ));
+        assert!(mine.is_empty());
+        let ended = found(started(
+            "u1",
+            teams_core::CallPhase::Ended,
+            teams_core::CallType::Meeting,
+        ));
+        assert!(ended.is_empty());
+        let call = found(started(
+            "u1",
+            teams_core::CallPhase::Started,
+            teams_core::CallType::Call,
+        ));
+        assert!(call.is_empty());
+        let plain_chat = IncomingTracker::new(start).fresh(
+            vec![started(
+                "u1",
+                teams_core::CallPhase::Started,
+                teams_core::CallType::Meeting,
+            )],
+            &store,
+            &sidebar(),
+            Some("me"),
+        );
+        assert!(plain_chat.is_empty());
     }
 
     #[test]

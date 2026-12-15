@@ -873,12 +873,23 @@ impl CallWindows {
                         .bg(transparent_black())
                 })
             });
+            if let Err(error) = &opened {
+                app_base::diagnostics::record(format!(
+                    "overlay: could not open the {:?} window: {error}",
+                    role.surface()
+                ));
+            }
             let placed = opened.ok().map(|handle| {
                 let handle = AnyWindowHandle::from(handle);
                 let native = handle
                     .update(cx, |_, window, _| platform::native_handle(window))
                     .ok()
                     .flatten();
+                app_base::diagnostics::record(format!(
+                    "overlay: opened the {:?} window (native handle found: {})",
+                    role.surface(),
+                    native.is_some()
+                ));
                 if let Some(native) = native {
                     platform::prepare_toast_window(native);
                     if excluded_from_capture(role.surface()) {

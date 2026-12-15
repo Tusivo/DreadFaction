@@ -14,6 +14,7 @@ impl Global for ActiveAppearance {}
 pub fn install(store: &Store, cx: &mut App) {
     let settings = appearance::load(store);
     zoom::set_factor(settings.zoom);
+    app_base::theme::set_active(app_base::theme::build_for(&settings));
     cx.set_global(ActiveAppearance { settings });
 }
 
@@ -53,6 +54,31 @@ pub fn show_app_icon_on_desktop(cx: &App) {
         icon == AppIcon::default(),
         ALTERNATIVES.as_slice(),
     );
+}
+
+/// Changes the theme while the app runs: every window is drawn again with the new colors.
+pub fn set_theme(
+    scheme: appearance::Scheme,
+    accent: appearance::Accent,
+    soft: bool,
+    store: &Store,
+    cx: &mut App,
+) -> bool {
+    let current = current(cx);
+    if (current.scheme, current.accent, current.soft) == (scheme, accent, soft) {
+        return false;
+    }
+    let settings = AppearanceSettings {
+        scheme,
+        accent,
+        soft,
+        ..current
+    };
+    store_settings(settings, store, cx);
+    app_base::theme::set_active(app_base::theme::build_for(&settings));
+    crate::theme::apply(cx);
+    cx.refresh_windows();
+    true
 }
 
 pub fn set_zoom(zoom: f32, store: &Store, cx: &mut App) -> bool {

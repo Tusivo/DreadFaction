@@ -97,6 +97,7 @@ settings:
     translation: TRANSLATION
     language: LANGUAGE
     regional_format: REGIONAL FORMAT
+    theme: THEME
     app_icon: APP ICON
     appearance_and_sound: APPEARANCE AND SOUND
     sound: SOUND
@@ -190,6 +191,12 @@ settings:
     teams_channels: Teams and channels
     show_preview: Show message preview
   appearance:
+    scheme: Color scheme
+    scheme_detail: Changes apply right away
+    accent: Accent color
+    accent_detail: Buttons, links, selections and your own messages
+    soft_surfaces: Softer surfaces
+    soft_surfaces_detail: Dark gray instead of pure black, or light gray instead of white
     app_icon: App icon
     app_icon_detail_windows: "Shown in the title bar, taskbar and tray. Pinned shortcuts keep the icon of the .exe"
     app_icon_detail: "Shown in the title bar, taskbar and tray"

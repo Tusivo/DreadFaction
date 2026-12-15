@@ -86,6 +86,7 @@ pub(crate) struct Fake {
     pub(crate) failing_cards: Mutex<bool>,
     pub(crate) chat_calls: Mutex<usize>,
     pub(crate) chat_messages_fail: Mutex<bool>,
+    pub(crate) chat_never_started: Mutex<bool>,
     pub(crate) channel_link_repeats: Mutex<bool>,
     pub(crate) chat_page_calls: Mutex<usize>,
     pub(crate) team_calls: Mutex<usize>,
@@ -324,6 +325,13 @@ impl Remote for Handle {
         drop(lagging);
         if *self.chat_messages_fail.lock().unwrap() {
             return Err(Error::Unsupported("forced failure"));
+        }
+        if *self.chat_never_started.lock().unwrap() {
+            return Err(Error::Graph(graph::Error::Session(session::Error::api(
+                404,
+                _chat_id,
+                json!({"errorCode": 404, "message": "{\"subCode\":\"LocationLookupFailed\",\"details\":\"Location lookup failed for thread\"}"}),
+            ))));
         }
         let mut matching: Vec<Message> = self
             .chat_messages

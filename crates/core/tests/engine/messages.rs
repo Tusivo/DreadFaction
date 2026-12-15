@@ -1626,3 +1626,13 @@ async fn a_sent_message_is_cached_with_its_link_preview_at_once() {
     assert_eq!(cached.links_json, links_json);
     assert!(teams_core::link_preview(&cached).is_some());
 }
+
+#[tokio::test]
+async fn a_chat_nobody_wrote_in_has_no_messages_instead_of_an_error() {
+    let fake = Arc::new(Fake::default());
+    *fake.chat_never_started.lock().unwrap() = true;
+    let engine = chat_engine(&fake, small_pages()).await;
+    let delta = engine.fetch_newer(CHAT).await.unwrap();
+    assert!(delta.is_empty());
+    assert!(engine.load_older(CHAT).await.unwrap().is_empty());
+}

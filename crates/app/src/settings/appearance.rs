@@ -1,11 +1,13 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
-use super::rows::{Choice, ROW_INSET, caption, control_row, radio, select_with_width, titled};
+use super::rows::{
+    Choice, ROW_INSET, caption, control_row, radio, select_with_width, titled, toggle_row,
+};
 use crate::active_appearance;
 use crate::active_locale;
 use crate::app_state::AppState;
-use crate::appearance::AppIcon;
+use crate::appearance::{Accent, AppIcon, Scheme};
 use crate::i18n::tr;
 use crate::theme;
 use crate::views::title_bar::app_icon_image;
@@ -19,6 +21,7 @@ const PREVIEW_HEIGHT: f32 = 96.;
 const PREVIEW_RADIUS: f32 = TILE_RADIUS - TILE_PADDING;
 const PREVIEW_ICON_SIZE: f32 = 48.;
 const LANGUAGE_SELECT_WIDTH: f32 = 240.;
+const SWATCH_SIZE: f32 = 32.;
 
 fn language_label(pref: LocalePreference) -> String {
     match pref {
@@ -74,6 +77,49 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             }
         })
     });
+    let scheme_tiles = Scheme::ALL.into_iter().map(|scheme| {
+        let app = app.clone();
+        tile(
+            SharedString::from(format!("settings-scheme-{}", scheme.key())),
+            scheme.label(),
+            scheme == current.scheme,
+            scheme_preview(scheme, current.accent, current.soft),
+        )
+        .on_click(move |_, _, cx| {
+            let store = app.read(cx).store.clone();
+            let now = active_appearance::current(cx);
+            active_appearance::set_theme(scheme, now.accent, now.soft, &store, cx);
+        })
+    });
+    let accent_swatches = Accent::ALL.into_iter().map(|accent| {
+        let app = app.clone();
+        swatch(
+            SharedString::from(format!("settings-accent-{}", accent.key())),
+            accent,
+            theme::color(app_base::theme::build(current.scheme, accent, current.soft).accent),
+            accent == current.accent,
+        )
+        .on_click(move |_, _, cx| {
+            let store = app.read(cx).store.clone();
+            let now = active_appearance::current(cx);
+            active_appearance::set_theme(now.scheme, accent, now.soft, &store, cx);
+        })
+    });
+    let softer = {
+        let app = app.clone();
+        toggle_row(
+            "settings-soft-surfaces",
+            tr("settings.appearance.soft_surfaces"),
+            tr("settings.appearance.soft_surfaces_detail"),
+            theme::text_muted(),
+            current.soft,
+        )
+        .on_click(move |_, _, cx| {
+            let store = app.read(cx).store.clone();
+            let now = active_appearance::current(cx);
+            active_appearance::set_theme(now.scheme, now.accent, !now.soft, &store, cx);
+        })
+    };
     v_flex()
         .w_full()
         .child(caption(&tr("settings.caption.language")))
@@ -88,6 +134,18 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
                 language_choices,
             ),
         ))
+        .child(caption(tr("settings.caption.theme")))
+        .child(choice_group(
+            tr("settings.appearance.scheme"),
+            tr("settings.appearance.scheme_detail"),
+            scheme_tiles,
+        ))
+        .child(choice_group(
+            tr("settings.appearance.accent"),
+            tr("settings.appearance.accent_detail"),
+            accent_swatches,
+        ))
+        .child(softer)
         .child(caption(tr("settings.caption.regional_format")))
         .children(super::regional::rows(app, cx))
         .child(caption(tr("settings.caption.app_icon")))
@@ -155,6 +213,68 @@ fn preview_frame(background: Hsla) -> Div {
         .rounded(px(PREVIEW_RADIUS))
         .overflow_hidden()
         .bg(background)
+}
+
+fn scheme_preview(scheme: Scheme, accent: Accent, soft: bool) -> Div {
+    let palette = app_base::theme::build(scheme, accent, soft);
+    preview_frame(theme::color(palette.background))
+        .flex()
+        .gap(px(6.))
+        .p(px(8.))
+        .child(
+            div()
+                .w(px(36.))
+                .h_full()
+                .rounded(px(4.))
+                .bg(theme::color(palette.surface_raised)),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .h(px(14.))
+                        .w(px(64.))
+                        .rounded(px(7.))
+                        .bg(theme::color(palette.bubble_other)),
+                )
+                .child(
+                    div()
+                        .h(px(14.))
+                        .w(px(52.))
+                        .ml_auto()
+                        .rounded(px(7.))
+                        .bg(theme::color(palette.bubble_own)),
+                )
+                .child(
+                    div()
+                        .h(px(8.))
+                        .w(px(34.))
+                        .rounded(px(4.))
+                        .bg(theme::color(palette.accent)),
+                ),
+        )
+}
+
+fn swatch(id: SharedString, accent: Accent, fill: Hsla, selected: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(SWATCH_SIZE))
+        .flex_none()
+        .rounded(px(SWATCH_SIZE / 2.))
+        .border_2()
+        .border_color(if selected {
+            theme::text()
+        } else {
+            theme::surface_raised()
+        })
+        .p(px(2.))
+        .cursor_pointer()
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(accent.label()).build(window, cx)
+        })
+        .child(div().size_full().rounded(px(SWATCH_SIZE / 2.)).bg(fill))
 }
 
 fn icon_preview(icon: AppIcon) -> Div {

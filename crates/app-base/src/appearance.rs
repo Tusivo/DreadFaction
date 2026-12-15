@@ -3,6 +3,9 @@ use store::Store;
 const META_KEY: &str = "appearance.settings";
 const APP_ICON_KEY: &str = "app_icon";
 const ZOOM_KEY: &str = "zoom";
+const SCHEME_KEY: &str = "scheme";
+const ACCENT_KEY: &str = "accent";
+const SOFT_KEY: &str = "soft";
 pub const ZOOM_STEPS: [f32; 14] = [
     0.5, 0.67, 0.75, 0.8, 0.9, 1., 1.1, 1.25, 1.5, 1.75, 2., 2.5, 3., 4.,
 ];
@@ -46,10 +49,100 @@ impl AppIcon {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scheme {
+    #[default]
+    Dark,
+    Light,
+}
+
+impl Scheme {
+    pub const ALL: [Scheme; 2] = [Scheme::Dark, Scheme::Light];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Scheme::Dark => "dark",
+            Scheme::Light => "light",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Scheme> {
+        Scheme::ALL.into_iter().find(|scheme| scheme.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Scheme::Dark => "Dark",
+            Scheme::Light => "Light",
+        }
+    }
+}
+
+/// The accent colors the theme can wear: buttons, links, selections and your own messages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Accent {
+    #[default]
+    Blue,
+    Violet,
+    Pink,
+    Red,
+    Orange,
+    Green,
+    Teal,
+    Gray,
+}
+
+impl Accent {
+    pub const ALL: [Accent; 8] = [
+        Accent::Blue,
+        Accent::Violet,
+        Accent::Pink,
+        Accent::Red,
+        Accent::Orange,
+        Accent::Green,
+        Accent::Teal,
+        Accent::Gray,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Accent::Blue => "blue",
+            Accent::Violet => "violet",
+            Accent::Pink => "pink",
+            Accent::Red => "red",
+            Accent::Orange => "orange",
+            Accent::Green => "green",
+            Accent::Teal => "teal",
+            Accent::Gray => "gray",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Accent> {
+        Accent::ALL.into_iter().find(|accent| accent.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Accent::Blue => "Blue",
+            Accent::Violet => "Violet",
+            Accent::Pink => "Pink",
+            Accent::Red => "Red",
+            Accent::Orange => "Orange",
+            Accent::Green => "Green",
+            Accent::Teal => "Teal",
+            Accent::Gray => "Gray",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppearanceSettings {
     pub app_icon: AppIcon,
     pub zoom: f32,
+    pub scheme: Scheme,
+    pub accent: Accent,
+    /// Dark gray instead of pure black, or light gray instead of white.
+    pub soft: bool,
 }
 
 impl Default for AppearanceSettings {
@@ -57,6 +150,9 @@ impl Default for AppearanceSettings {
         AppearanceSettings {
             app_icon: AppIcon::default(),
             zoom: DEFAULT_ZOOM,
+            scheme: Scheme::default(),
+            accent: Accent::default(),
+            soft: false,
         }
     }
 }
@@ -102,9 +198,12 @@ pub fn save(store: &Store, settings: &AppearanceSettings) {
 
 fn serialize(settings: &AppearanceSettings) -> String {
     format!(
-        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}",
+        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}",
         settings.app_icon.key(),
-        settings.zoom
+        settings.zoom,
+        settings.scheme.key(),
+        settings.accent.key(),
+        settings.soft
     )
 }
 
@@ -122,6 +221,21 @@ fn parse(text: &str) -> AppearanceSettings {
                     settings.zoom = nearest_zoom_step(zoom);
                 }
             }
+            Some((SCHEME_KEY, value)) => {
+                if let Some(scheme) = Scheme::from_key(value) {
+                    settings.scheme = scheme;
+                }
+            }
+            Some((ACCENT_KEY, value)) => {
+                if let Some(accent) = Accent::from_key(value) {
+                    settings.accent = accent;
+                }
+            }
+            Some((SOFT_KEY, value)) => {
+                if let Ok(soft) = value.parse::<bool>() {
+                    settings.soft = soft;
+                }
+            }
             _ => {}
         }
     }
@@ -137,6 +251,9 @@ mod tests {
         let settings = AppearanceSettings {
             app_icon: AppIcon::Ember,
             zoom: 1.25,
+            scheme: Scheme::Light,
+            accent: Accent::Teal,
+            soft: true,
         };
         assert_eq!(parse(&serialize(&settings)), settings);
     }
@@ -157,6 +274,9 @@ mod tests {
         let changed = AppearanceSettings {
             app_icon: AppIcon::Ember,
             zoom: 0.9,
+            scheme: Scheme::Light,
+            accent: Accent::Violet,
+            soft: true,
         };
         save(&store, &changed);
         assert_eq!(load(&store), changed);

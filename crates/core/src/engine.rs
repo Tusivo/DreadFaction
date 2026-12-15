@@ -151,6 +151,22 @@ pub struct SyncEngine<R: Remote = Graph> {
     pub(crate) bot_partners: Mutex<crate::bot_partners::BotPartners>,
 }
 
+/// The message service answers `LocationLookupFailed` for a chat that exists only as an id,
+/// such as one opened from a name search before anyone wrote. It has no messages, which is not a
+/// failure.
+fn has_no_conversation_yet(error: &Error) -> bool {
+    matches!(
+        error,
+        Error::Graph(graph::Error::Session(session::Error::Api {
+            status: 404,
+            message,
+            body,
+            ..
+        })) if message.contains("LocationLookupFailed")
+            || body.to_string().contains("LocationLookupFailed")
+    )
+}
+
 impl<R: Remote> SyncEngine<R> {
     pub fn new(remote: R, store: Arc<Store>) -> Self {
         Self::with_config(remote, store, SyncConfig::default())
@@ -233,7 +249,12 @@ impl<R: Remote> SyncEngine<R> {
             })
         };
         let (fetched, ()) = tokio::join!(fetch, heal);
-        let mut delta = fetched?;
+        let mut delta = match fetched {
+            Ok(delta) => delta,
+            // A chat that was never started has no conversation on the service yet.
+            Err(error) if has_no_conversation_yet(&error) => Delta::default(),
+            Err(error) => return Err(error),
+        };
         let cache_changed = self.attach_delta_links(conversation_id, &mut delta).await
             | self.backfill_links(conversation_id).await;
         self.announce(conversation_id, !delta.is_empty() || cache_changed);
@@ -286,11 +307,26 @@ impl<R: Remote> SyncEngine<R> {
             if !state.has_more {
                 break;
             }
-            let records = match conversation {
-                Conversation::Chat => self.load_older_chat(conversation_id, state).await?,
+            let older = match conversation {
+                Conversation::Chat => self.load_older_chat(conversation_id, state.clone()).await,
                 Conversation::Channel { .. } => {
-                    self.load_older_channel(conversation_id, state).await?
+                    self.load_older_channel(conversation_id, state.clone())
+                        .await
                 }
+            };
+            let records = match older {
+                Ok(records) => records,
+                Err(error) if has_no_conversation_yet(&error) => {
+                    self.store.set_sync_state(
+                        conversation_id,
+                        &SyncState {
+                            has_more: false,
+                            ..state
+                        },
+                    )?;
+                    break;
+                }
+                Err(error) => return Err(error),
             };
             if !records.is_empty() {
                 self.announce(conversation_id, true);
