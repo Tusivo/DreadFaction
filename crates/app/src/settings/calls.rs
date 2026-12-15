@@ -1,11 +1,15 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
-use super::rows::{Choice, caption, control_row, select, text_button};
+use super::rows::{Choice, caption, control_row, select, text_button, toggle_row};
+use crate::app_state::AppState;
+use crate::call::share_overlay::SHOW_SHARE_CONTROLS_KEY;
+use crate::i18n::tr;
 use crate::notify::NotificationCenter;
 use crate::notify::sounds::{Ringtone, RingtoneCallType};
+use crate::theme;
 
-pub fn render(center: &Entity<NotificationCenter>, cx: &App) -> Div {
+pub fn render(center: &Entity<NotificationCenter>, app: &Entity<AppState>, cx: &App) -> Div {
     let ringtones = center.read(cx).settings().sounds.ringtones;
     let rows = RingtoneCallType::ALL
         .into_iter()
@@ -13,7 +17,38 @@ pub fn render(center: &Entity<NotificationCenter>, cx: &App) -> Div {
             *call_type == RingtoneCallType::Regular || ringtones.get(*call_type) != Ringtone::Ring
         })
         .map(|call_type| ringtone_row(center, call_type, ringtones.get(call_type)));
-    v_flex().w_full().child(caption("RINGTONES")).children(rows)
+    v_flex()
+        .w_full()
+        .child(caption("RINGTONES"))
+        .children(rows)
+        .child(caption(tr("settings.calls.sharing")))
+        .child(share_controls_row(app, cx))
+}
+
+fn share_controls_row(app: &Entity<AppState>, cx: &App) -> Stateful<Div> {
+    let shown = app
+        .read(cx)
+        .store
+        .meta(SHOW_SHARE_CONTROLS_KEY)
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some("1");
+    let app = app.clone();
+    toggle_row(
+        "settings-share-controls-in-captures",
+        tr("settings.calls.share_controls"),
+        tr("settings.calls.share_controls_detail"),
+        theme::text_muted(),
+        shown,
+    )
+    .on_click(move |_, window, cx| {
+        let _ = app
+            .read(cx)
+            .store
+            .set_meta(SHOW_SHARE_CONTROLS_KEY, if shown { "0" } else { "1" });
+        window.refresh();
+    })
 }
 
 fn ringtone_row(

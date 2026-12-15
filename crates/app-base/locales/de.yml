@@ -228,6 +228,9 @@ settings:
     markdown_detail: "Verwenden Sie Mark-down, um Struktur und Darstellung von Nachrichten festzulegen. Die Formatierung gilt nach dem Senden. Ist diese Option aktiv, ist das Formatierungsmenü ausgeblendet."
   calls:
     ringtones: Klingeltöne
+    sharing: FREIGABE
+    share_controls: Freigabeleiste in Bildschirmaufnahmen zeigen
+    share_controls_detail: Einschalten, wenn Sie diesen PC mit einer App wie Parsec steuern und die Freigabeleiste nicht sehen. Bei der Freigabe eines ganzen Bildschirms sehen dann auch die anderen die Leiste. Gilt ab der nächsten Freigabe.
 rail:
   activity: Aktivität
   chat: Chat

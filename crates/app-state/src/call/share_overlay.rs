@@ -13,6 +13,9 @@ pub const GALLERY_DIVIDER_HEIGHT: f32 = 20.;
 pub const GALLERY_MAX_TILES: usize = 4;
 pub const GALLERY_MARGIN: f32 = 30.;
 pub const GALLERY_POSITION_KEY: &str = "call_gallery_position";
+/// "1" lets the sharing windows show up in screen captures, so a remote-control app such as
+/// Parsec shows them too. Anything else keeps them out of a shared screen.
+pub const SHOW_SHARE_CONTROLS_KEY: &str = "call_share_controls_in_captures";
 pub const MINIMIZE_OVERLAP_PERCENT: i64 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,8 +74,14 @@ pub fn overlay_plan(
     }
 }
 
-pub fn excluded_from_capture(surface: Surface) -> bool {
-    matches!(surface, Surface::ShareBar | Surface::Border)
+/// Whether a sharing window is kept out of screen captures. A shared screen would otherwise
+/// show the bar, the borders and the preview inside itself, over and over. A shared window
+/// is captured on its own, so nothing needs hiding. Hiding also hides the windows from any
+/// remote-control app on this PC, which captures the screen the same way, so the user can
+/// turn it off.
+pub fn excluded_from_capture(surface: Surface, share: LocalShare, show_in_captures: bool) -> bool {
+    let _ = surface;
+    share == LocalShare::Screen && !show_in_captures
 }
 
 fn overlap_area(first: ScreenRect, second: ScreenRect) -> i64 {
@@ -252,11 +261,20 @@ mod tests {
     }
 
     #[test]
-    fn only_the_share_chrome_stays_out_of_screenshots() {
-        assert!(excluded_from_capture(Surface::ShareBar));
-        assert!(excluded_from_capture(Surface::Border));
-        assert!(!excluded_from_capture(Surface::Mini));
-        assert!(!excluded_from_capture(Surface::Gallery));
+    fn a_shared_screen_never_shows_the_sharing_windows() {
+        for surface in [
+            Surface::ShareBar,
+            Surface::Border,
+            Surface::Mini,
+            Surface::Gallery,
+        ] {
+            assert!(excluded_from_capture(surface, LocalShare::Screen, false));
+            // The user asked to see them in a remote-control app.
+            assert!(!excluded_from_capture(surface, LocalShare::Screen, true));
+            // A shared window is captured alone, so these stay visible to everything.
+            assert!(!excluded_from_capture(surface, LocalShare::Window, false));
+            assert!(!excluded_from_capture(surface, LocalShare::None, false));
+        }
     }
 
     #[test]

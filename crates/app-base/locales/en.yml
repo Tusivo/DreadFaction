@@ -228,6 +228,9 @@ settings:
     markdown_detail: "Use mark-down language to define the structure and appearance of messages. Your formatting will take effect once you send your message. When this is on, the formatting options menu won't be visible."
   calls:
     ringtones: Ringtones
+    sharing: SHARING
+    share_controls: Show the sharing bar in screen captures
+    share_controls_detail: Turn on if you control this PC with an app such as Parsec and cannot see the sharing bar. When you share a whole screen, others will then see the bar too. Applies the next time you share.
 rail:
   activity: Activity
   chat: Chat

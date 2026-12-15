@@ -207,6 +207,9 @@ impl BoundedImages {
                 kept_bytes / MEGABYTE,
                 self.freed_bytes / MEGABYTE
             ));
+            if let Some(usage) = app_base::process_memory::current() {
+                app_base::diagnostics::record(&app_base::process_memory::report_line(usage));
+            }
         }
     }
 }

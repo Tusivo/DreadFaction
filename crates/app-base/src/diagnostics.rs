@@ -244,7 +244,15 @@ impl log::Log for DiagnosticsLog {
         }
         let level = entry.metadata().level().as_str().to_ascii_lowercase();
         let short = target.split("::").next().unwrap_or(target);
-        record(format!("{level} {short}: {text}"));
+        // An error with no target is a logged failure from a library; the place it was logged
+        // from is the only clue to which one.
+        match (short.is_empty(), entry.file(), entry.line()) {
+            (true, Some(file), Some(line)) => {
+                let file = file.rsplit(['/', '\\']).next().unwrap_or(file);
+                record(format!("{level} {short}: {text} ({file}:{line})"));
+            }
+            _ => record(format!("{level} {short}: {text}")),
+        }
     }
 
     fn flush(&self) {}

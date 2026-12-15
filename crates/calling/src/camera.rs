@@ -1750,6 +1750,12 @@ mod tests {
             return;
         }
         let index = resolve_camera(&DeviceChoice::SystemDefault).index;
+        // Windows opens the first camera by the number the capture library gave it; the listed
+        // key is a device path used to save and find the choice again.
+        if cfg!(windows) {
+            assert!(matches!(index, CameraIndex::Index(_)), "{index:?}");
+            return;
+        }
         let expected = list_cameras()
             .first()
             .map(|camera| {

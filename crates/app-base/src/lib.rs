@@ -37,6 +37,7 @@ pub mod notify;
 pub mod open_link;
 pub mod orgs;
 pub mod presence_link;
+pub mod process_memory;
 pub mod read_state;
 pub mod recap;
 pub mod regional;

@@ -10,9 +10,9 @@ use super::overlay_layout::{
     border_visibility, format_position, mini_rect, mini_work_area, parse_position,
 };
 use super::share_overlay::{
-    GALLERY_POSITION_KEY, GalleryLayout, LocalShare, Monitor, Surface, excluded_from_capture,
-    gallery_available_height, gallery_candidates, gallery_layout, gallery_rect,
-    minimize_on_share_start, overlay_plan,
+    GALLERY_POSITION_KEY, GalleryLayout, LocalShare, Monitor, SHOW_SHARE_CONTROLS_KEY, Surface,
+    excluded_from_capture, gallery_available_height, gallery_candidates, gallery_layout,
+    gallery_rect, minimize_on_share_start, overlay_plan,
 };
 use crate::app_state::AppState;
 use crate::notify::platform::{self, NativeHandle, ScreenRect, ShareGeometry, WorkArea};
@@ -148,6 +148,8 @@ pub struct CallWindows {
     gallery_layout: GalleryLayout,
     speaker_only: bool,
     minimized_for_share: bool,
+    /// The user chose to keep the sharing windows in screen captures; read when a share starts.
+    show_share_controls: bool,
     ticks: u32,
 }
 
@@ -234,6 +236,7 @@ impl CallWindows {
             gallery_layout: gallery_layout(0, true, f32::MAX),
             speaker_only: false,
             minimized_for_share: false,
+            show_share_controls: false,
             ticks: 0,
         };
         cx.spawn(async move |this, cx| {
@@ -499,6 +502,15 @@ impl CallWindows {
         let mut refresh_geometry = refresh_geometry;
         if self.share.is_none() {
             self.bar_idle_since = Instant::now();
+            self.show_share_controls = self
+                .app
+                .read(cx)
+                .store
+                .meta(SHOW_SHARE_CONTROLS_KEY)
+                .ok()
+                .flatten()
+                .as_deref()
+                == Some("1");
             self.share = Some(ShareSession {
                 started: Instant::now(),
                 source: None,
@@ -569,6 +581,7 @@ impl CallWindows {
             }
             BorderVisibility::Close => self.close_borders(cx),
         }
+        self.sync_capture_exclusion();
     }
 
     fn local_share_mode(&self) -> LocalShare {
@@ -726,18 +739,33 @@ impl CallWindows {
                 let work = mini_work_area(main_work, self.mini_saved, platform::work_area_at);
                 let rect = mini_rect(work, self.mini_saved);
                 self.ensure_window(Role::Mini, rect, work.scale, false, cx);
-                // It previews the shared screen, so capturing it would mirror it endlessly.
-                self.hide_from_capture(Role::Mini, self.share.is_some());
             }
             (Monitor::Gallery, Some(main_work)) => {
                 self.close(Role::Mini, cx);
                 self.place_gallery(main_work, cx);
-                self.hide_from_capture(Role::Gallery, true);
             }
             _ => {
                 self.close(Role::Mini, cx);
                 self.close(Role::Gallery, cx);
             }
+        }
+        self.sync_capture_exclusion();
+    }
+
+    fn keeps_out_of_captures(&self, role: Role) -> bool {
+        excluded_from_capture(
+            role.surface(),
+            self.local_share_mode(),
+            self.show_share_controls,
+        )
+    }
+
+    /// The sharing windows preview the shared screen, so capturing them would mirror it
+    /// endlessly; they stay out of captures while a whole screen is shared.
+    fn sync_capture_exclusion(&mut self) {
+        let roles: Vec<Role> = self.windows.keys().copied().collect();
+        for role in roles {
+            self.hide_from_capture(role, self.keeps_out_of_captures(role));
         }
     }
 
@@ -855,6 +883,7 @@ impl CallWindows {
         }
         let controller = cx.entity();
         let options = overlay_options(role, rect, scale);
+        let keep_out = self.keeps_out_of_captures(role);
         // open_window draws right away, and the views read this entity while rendering.
         cx.defer(move |cx| {
             let view_controller = controller.clone();
@@ -892,7 +921,7 @@ impl CallWindows {
                 ));
                 if let Some(native) = native {
                     platform::prepare_toast_window(native);
-                    if excluded_from_capture(role.surface()) {
+                    if keep_out {
                         platform::exclude_from_capture(native);
                     }
                 }
@@ -910,7 +939,7 @@ impl CallWindows {
                     retry: None,
                     anchor: None,
                     visible: true,
-                    hidden_from_capture: excluded_from_capture(role.surface()),
+                    hidden_from_capture: keep_out,
                 }
             });
             controller.update(cx, |this, _| {
