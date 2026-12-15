@@ -636,6 +636,7 @@ shell:
   settings_and_more: Einstellungen und mehr
   search_hint: Chats, Personen und Kanäle durchsuchen
   restart_to_update: Zum Aktualisieren neu starten
+  update_downloading: "Wird geladen %{percent} %"
   restarting: Wird neu gestartet...
 status_menu:
   guest_org: "%{name} (Gast)"

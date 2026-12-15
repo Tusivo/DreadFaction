@@ -1,30 +1,23 @@
 //! Release check for every install kind. Windows, and a Linux copy under `~/.local`,
 //! ask, then download and swap. Every other release build opens the release page and
 //! leaves the binary in place. Flatpak and a build without a release tag stay quiet.
-//! Settings > General uses `updates.enabled`.
+//! Settings > General uses `updates.enabled`. The title bar button shows each step and takes
+//! no focus: there is no dialog.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
 
 use app_base::release_feed::{self, AvailableUpdate};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::{Dialog, DialogFooter};
-use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
 use crate::app_state::AppHandle;
 use crate::i18n::{tr, tr_args};
-use crate::theme;
 use crate::updater;
 
 const ENABLED_META_KEY: &str = "updates.enabled";
-/// How often an offer waits for a main window closed into the tray to come back.
-const WINDOW_WAIT: Duration = Duration::from_secs(30);
-/// How often the progress dialog redraws while downloading.
-const PROGRESS_REDRAW: Duration = Duration::from_millis(250);
-const DIALOG_WIDTH: f32 = 460.;
+/// How often the title bar button redraws while downloading.
+const PROGRESS_REDRAW: std::time::Duration = std::time::Duration::from_millis(250);
 
 #[derive(Clone)]
 enum Stage {
@@ -34,16 +27,12 @@ enum Stage {
         update: AvailableUpdate,
         progress: Arc<AtomicU64>,
     },
-    Ready(String),
+    Ready,
     Notice(String),
-    Failed(String),
 }
 
 struct AppUpdates {
     stage: Stage,
-    dialog_window: Option<WindowId>,
-    /// "Not now" holds for this run only; the next start asks again.
-    declined: Option<String>,
     /// The swap is running; a second click must not start another.
     installing: bool,
 }
@@ -115,17 +104,6 @@ fn installed_release() -> Option<&'static str> {
     }
 }
 
-fn declined(cx: &App) -> Option<String> {
-    cx.try_global::<AppUpdates>()
-        .and_then(|updates| updates.declined.clone())
-}
-
-fn decline(tag: &str, cx: &mut App) {
-    if cx.has_global::<AppUpdates>() {
-        cx.global_mut::<AppUpdates>().declined = Some(tag.to_owned());
-    }
-}
-
 /// A newer release a previous run downloaded but did not install ("Later").
 fn staged_update(running_tag: &str) -> Option<String> {
     let paths = updater::current_paths()?;
@@ -160,8 +138,6 @@ fn ensure_state(cx: &mut App) {
     if !cx.has_global::<AppUpdates>() {
         cx.set_global(AppUpdates {
             stage: Stage::Idle,
-            dialog_window: None,
-            declined: None,
             installing: false,
         });
     }
@@ -174,17 +150,16 @@ pub fn start(cx: &mut App) {
     }
     ensure_state(cx);
     if let Some(running_tag) = installed_release()
-        && let Some(tag) = staged_update(running_tag)
+        && staged_update(running_tag).is_some()
     {
-        set_stage(Stage::Ready(tag), cx);
-        show_when_window_is_open(cx);
+        set_stage(Stage::Ready, cx);
     }
     cx.spawn(async move |cx| {
         cx.background_executor()
             .timer(release_feed::FIRST_CHECK_DELAY)
             .await;
         loop {
-            let waiting = cx.update(|cx| matches!(stage(cx), Stage::Ready(_)));
+            let waiting = cx.update(|cx| matches!(stage(cx), Stage::Ready));
             if !waiting && cx.update(|cx| enabled(cx)) {
                 cx.update(|cx| check(false, cx));
             }
@@ -208,11 +183,8 @@ pub fn check(manual: bool, cx: &mut App) {
     };
     ensure_state(cx);
     match stage(cx) {
-        Stage::Downloading { .. } | Stage::Ready(_) => {
-            open_dialog(cx);
-            return;
-        }
-        Stage::Idle | Stage::Offer(_) | Stage::Notice(_) | Stage::Failed(_) => {}
+        Stage::Downloading { .. } | Stage::Ready => return,
+        Stage::Idle | Stage::Offer(_) | Stage::Notice(_) => {}
     }
     if manual {
         notice(tr("install.update_checking"), cx);
@@ -221,10 +193,12 @@ pub fn check(manual: bool, cx: &mut App) {
     cx.spawn(async move |cx| {
         let found = find.await;
         cx.update(|cx| match found {
-            Ok(Some(update)) if manual || declined(cx).as_deref() != Some(&update.tag) => {
+            Ok(Some(update)) => {
+                if manual {
+                    announce(&update.tag, cx);
+                }
                 offer(update, cx)
             }
-            Ok(Some(_)) => {}
             Ok(None) if manual => notice(tr("install.up_to_date"), cx),
             Ok(None) => {}
             Err(error) if manual => {
@@ -236,13 +210,24 @@ pub fn check(manual: bool, cx: &mut App) {
     .detach();
 }
 
+/// Tells the user, after Check now, that the title bar button is there.
+fn announce(tag: &str, cx: &mut App) {
+    let mut text_args = args("version", tag);
+    text_args.insert(
+        "current".to_owned(),
+        app_base::version::release_tag()
+            .unwrap_or_default()
+            .to_owned(),
+    );
+    notice(tr_args("install.update_available_body", &text_args), cx);
+}
+
 fn check_notice(manual: bool, cx: &mut App) {
     let Some(running_tag) = app_base::version::release_tag() else {
         return;
     };
     ensure_state(cx);
     if matches!(stage(cx), Stage::Notice(_)) {
-        open_dialog(cx);
         return;
     }
     if manual {
@@ -252,11 +237,12 @@ fn check_notice(manual: bool, cx: &mut App) {
     cx.spawn(async move |cx| {
         let found = find.await;
         cx.update(|cx| match found {
-            Ok(Some(update)) if manual || declined(cx).as_deref() != Some(&update.tag) => {
+            Ok(Some(update)) => {
+                if manual {
+                    announce(&update.tag, cx);
+                }
                 set_stage(Stage::Notice(update.tag), cx);
-                show_when_window_is_open(cx);
             }
-            Ok(Some(_)) => {}
             Ok(None) if manual => notice(tr("install.up_to_date"), cx),
             Ok(None) => {}
             Err(error) if manual => {
@@ -270,26 +256,6 @@ fn check_notice(manual: bool, cx: &mut App) {
 
 fn offer(update: AvailableUpdate, cx: &mut App) {
     set_stage(Stage::Offer(update), cx);
-    show_when_window_is_open(cx);
-}
-
-/// Opens the dialog for the current stage, waiting for the main window if it is
-/// closed into the tray.
-fn show_when_window_is_open(cx: &mut App) {
-    cx.spawn(async move |cx| {
-        while cx.update(|cx| crate::main_window::current(cx).is_none()) {
-            cx.background_executor().timer(WINDOW_WAIT).await;
-        }
-        cx.update(|cx| {
-            if matches!(
-                stage(cx),
-                Stage::Offer(_) | Stage::Ready(_) | Stage::Notice(_)
-            ) {
-                open_dialog(cx);
-            }
-        });
-    })
-    .detach();
 }
 
 fn download(update: AvailableUpdate, cx: &mut App) {
@@ -304,7 +270,7 @@ fn download(update: AvailableUpdate, cx: &mut App) {
         },
         cx,
     );
-    let tag = update.tag.clone();
+    let retry = update.clone();
     let task = release_feed::download_update(update, paths, progress, cx);
     cx.spawn(async move |cx| {
         let redraw = cx.spawn(async move |cx| {
@@ -317,13 +283,14 @@ fn download(update: AvailableUpdate, cx: &mut App) {
         drop(redraw);
         cx.update(|cx| {
             match result {
-                Ok(()) => set_stage(Stage::Ready(tag), cx),
+                Ok(()) => set_stage(Stage::Ready, cx),
                 Err(error) => {
                     log::warn!("update download failed: {error}");
-                    set_stage(Stage::Failed(error), cx);
+                    // Back to the button, so one click tries again.
+                    set_stage(Stage::Offer(retry), cx);
+                    notice(tr_args("install.update_failed", &args("detail", error)), cx);
                 }
             }
-            open_dialog(cx);
         });
     })
     .detach();
@@ -353,40 +320,56 @@ fn restart(cx: &mut App) {
             set_installing(false, cx);
             match result {
                 Ok(()) => cx.quit(),
-                // The dialog stays on "Restart now".
+                // The button stays on "Restart to update".
                 Err(error) if error == updater::ELEVATION_DECLINED => {}
-                Err(error) => set_stage(Stage::Failed(error), cx),
+                Err(error) => notice(tr_args("install.update_failed", &args("detail", error)), cx),
             }
         });
     })
     .detach();
 }
 
-/// Opens the update dialog on the main window unless it is already open. It redraws
-/// from the current stage, so one dialog walks through offer, progress and restart.
-fn open_dialog(cx: &mut App) {
-    let Some(window) = crate::main_window::current(cx) else {
-        return;
-    };
-    if !cx.has_global::<AppUpdates>()
-        || cx.global::<AppUpdates>().dialog_window == Some(window.window_id())
-    {
-        return;
-    }
-    cx.global_mut::<AppUpdates>().dialog_window = Some(window.window_id());
-    let opened = window.update(cx, |_, window, cx| {
-        window.open_dialog(cx, |dialog: Dialog, _, cx| build_dialog(dialog, cx));
-    });
-    if opened.is_err() {
-        cx.global_mut::<AppUpdates>().dialog_window = None;
-    }
+/// What the title bar button says and whether it is busy, for the current step.
+pub struct Button {
+    pub label: String,
+    pub busy: bool,
 }
 
-fn close_dialog(window: &mut Window, cx: &mut App) {
-    if cx.has_global::<AppUpdates>() {
-        cx.global_mut::<AppUpdates>().dialog_window = None;
+fn button_for(stage: &Stage, installing: bool) -> Option<Button> {
+    let (label, busy) = match stage {
+        Stage::Idle => return None,
+        Stage::Offer(_) => (tr("install.update_now"), false),
+        Stage::Downloading { update, progress } => (
+            tr_args(
+                "shell.update_downloading",
+                &args("percent", percent(progress, update.asset.size).to_string()),
+            ),
+            true,
+        ),
+        Stage::Ready => (tr("shell.restart_to_update"), installing),
+        Stage::Notice(_) => (tr("install.update_available_title"), false),
+    };
+    Some(Button { label, busy })
+}
+
+/// The title bar button for a release that is not yet in place, if there is one.
+pub fn button(cx: &App) -> Option<Button> {
+    let installing = cx
+        .try_global::<AppUpdates>()
+        .is_some_and(|updates| updates.installing);
+    button_for(&stage(cx), installing)
+}
+
+/// A click on the title bar button: download, restart or open the release page.
+pub fn press(cx: &mut App) {
+    match stage(cx) {
+        Stage::Offer(update) => download(update, cx),
+        Stage::Ready => restart(cx),
+        Stage::Notice(tag) => {
+            app_base::open_link::open_url(cx, &release_feed::release_page_url(&tag))
+        }
+        Stage::Downloading { .. } | Stage::Idle => {}
     }
-    window.close_dialog(cx);
 }
 
 fn percent(progress: &AtomicU64, size: u64) -> u64 {
@@ -396,135 +379,21 @@ fn percent(progress: &AtomicU64, size: u64) -> u64 {
         .min(100)
 }
 
-fn build_dialog(dialog: Dialog, cx: &App) -> Dialog {
-    let running = app_base::version::release_tag().unwrap_or_default();
-    let (title, body, footer) = match stage(cx) {
-        Stage::Offer(update) => {
-            let mut text_args = args("version", update.tag.clone());
-            text_args.insert("current".to_owned(), running.to_owned());
-            let tag = update.tag.clone();
-            (
-                tr("install.update_available_title"),
-                tr_args("install.update_available_body", &text_args),
-                DialogFooter::new()
-                    .child(
-                        Button::new("update-notes")
-                            .label(tr("install.open_release"))
-                            .on_click({
-                                let url = release_feed::release_page_url(&update.tag);
-                                move |_, _, cx| app_base::open_link::open_url(cx, &url)
-                            }),
-                    )
-                    .child(
-                        Button::new("update-not-now")
-                            .label(tr("install.not_now"))
-                            .on_click(move |_, window, cx| {
-                                decline(&tag, cx);
-                                set_stage(Stage::Idle, cx);
-                                close_dialog(window, cx);
-                            }),
-                    )
-                    .child(
-                        Button::new("update-start")
-                            .primary()
-                            .label(tr("install.update_now"))
-                            .on_click(move |_, _, cx| download(update.clone(), cx)),
-                    ),
-            )
-        }
-        Stage::Downloading { update, progress } => {
-            let mut text_args = args("version", update.tag.clone());
-            text_args.insert(
-                "percent".to_owned(),
-                percent(&progress, update.asset.size).to_string(),
-            );
-            (
-                tr("install.update_available_title"),
-                tr_args("install.update_downloading", &text_args),
-                DialogFooter::new().child(
-                    Button::new("update-hide")
-                        .label(tr("install.hide"))
-                        .on_click(|_, window, cx| close_dialog(window, cx)),
-                ),
-            )
-        }
-        Stage::Notice(tag) => {
-            let mut text_args = args("version", tag.clone());
-            text_args.insert("current".to_owned(), running.to_owned());
-            let open = tag.clone();
-            (
-                tr("install.update_available_title"),
-                tr_args("install.update_available_body", &text_args),
-                DialogFooter::new()
-                    .child(
-                        Button::new("update-not-now")
-                            .label(tr("install.not_now"))
-                            .on_click(move |_, window, cx| {
-                                decline(&tag, cx);
-                                set_stage(Stage::Idle, cx);
-                                close_dialog(window, cx);
-                            }),
-                    )
-                    .child(
-                        Button::new("update-open-release")
-                            .primary()
-                            .label(tr("install.open_release"))
-                            .on_click(move |_, window, cx| {
-                                let url = release_feed::release_page_url(&open);
-                                decline(&open, cx);
-                                set_stage(Stage::Idle, cx);
-                                close_dialog(window, cx);
-                                app_base::open_link::open_url(cx, &url);
-                            }),
-                    ),
-            )
-        }
-        Stage::Ready(tag) => (
-            tr("install.update_ready_title"),
-            tr_args("install.update_ready_body", &args("version", tag)),
-            DialogFooter::new()
-                .child(
-                    Button::new("update-later")
-                        .label(tr("install.later"))
-                        .on_click(|_, window, cx| close_dialog(window, cx)),
-                )
-                .child(
-                    Button::new("update-restart")
-                        .primary()
-                        .label(tr("install.restart_now"))
-                        .on_click(|_, _, cx| restart(cx)),
-                ),
-        ),
-        Stage::Failed(error) => (
-            tr("install.update_available_title"),
-            tr_args("install.update_failed", &args("detail", error)),
-            DialogFooter::new().child(
-                Button::new("update-close")
-                    .label(tr("common.close"))
-                    .on_click(|_, window, cx| {
-                        set_stage(Stage::Idle, cx);
-                        close_dialog(window, cx);
-                    }),
-            ),
-        ),
-        Stage::Idle => (String::new(), String::new(), DialogFooter::new()),
-    };
-    // Only the buttons close it, so the stage and the open flag stay in step.
-    dialog
-        .title(title)
-        .w(px(DIALOG_WIDTH))
-        .keyboard(false)
-        .overlay_closable(false)
-        .close_button(false)
-        .child(v_flex().gap(px(8.)).text_color(theme::text()).child(body))
-        .footer(footer)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use super::percent;
+    use super::{Stage, button_for, percent};
+
+    #[test]
+    fn the_button_follows_the_step() {
+        assert!(button_for(&Stage::Idle, false).is_none());
+        let ready = button_for(&Stage::Ready, false).unwrap();
+        assert!(!ready.busy);
+        assert!(button_for(&Stage::Ready, true).unwrap().busy);
+        let notice = button_for(&Stage::Notice("v1".into()), false).unwrap();
+        assert_ne!(notice.label, ready.label);
+    }
 
     #[test]
     fn percent_is_clamped_and_safe_without_a_size() {

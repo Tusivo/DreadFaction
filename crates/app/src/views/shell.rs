@@ -40,7 +40,7 @@ use super::splash::{self, Phase, Splash, StartupFacts};
 use super::status_menu::{own_status_button, settings_more_button};
 use super::status_message_dialog::{StatusMessageDialog, StatusMessageDialogEvent};
 use super::switcher::{Switcher, SwitcherEvent, candidates_from};
-use super::title_bar::{mode_label, render_title_bar, update_button};
+use super::title_bar::{mode_label, pill_button, render_title_bar, update_button};
 use super::window_zoom::{WindowZoom, change_zoom};
 use crate::activity::ActivityCenter;
 use crate::app_state::{AppEvent, AppState, QuickView, Selection, selection_for};
@@ -1354,7 +1354,14 @@ impl Render for AppShell {
                 update_button(
                     &self.update,
                     cx.listener(|this, _, _, cx| this.restart_into_update(cx)),
-                ),
+                )
+                .or_else(|| {
+                    crate::app_update::button(cx).map(|step| {
+                        pill_button(step.label, step.busy, |_, _, cx| {
+                            crate::app_update::press(cx)
+                        })
+                    })
+                }),
                 Some(settings_more_button(&self.state)),
                 own_status_button(&self.state, state),
             ]

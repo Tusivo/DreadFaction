@@ -624,6 +624,7 @@ auth:
     checking: Verificando…
 shell:
   settings_and_more: Configurações e mais
+  update_downloading: "Baixando %{percent}%"
 status_menu:
   guest_org: "%{name} (Convidado)"
   view_account: Ver conta

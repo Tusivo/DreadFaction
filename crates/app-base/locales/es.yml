@@ -599,6 +599,7 @@ auth:
     last_synced: "Última sincronización %{time}"
 shell:
   settings_and_more: Configuración y más
+  update_downloading: "Descargando %{percent} %"
 status_menu:
   guest_org: "%{name} (Invitado)"
   view_account: Ver cuenta

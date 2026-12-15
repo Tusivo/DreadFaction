@@ -96,34 +96,43 @@ pub fn update_button(
         UpdateStatus::Installing => true,
         UpdateStatus::UpToDate | UpdateStatus::Failed(_) => return None,
     };
-    Some(
-        div()
-            .id("title-update-restart")
-            .debug_selector(|| "shell/title-bar/update".into())
-            .flex_none()
-            .h(px(24.))
-            .px(px(10.))
-            .flex()
-            .items_center()
-            .rounded(px(6.))
-            .bg(theme::accent())
-            .text_color(theme::on_accent())
-            .text_size(px(12.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .when(!installing, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(|button| button.bg(theme::accent_text()))
-                    .on_click(on_restart)
-            })
-            .when(installing, |button| button.opacity(0.7))
-            .child(if installing {
-                tr("shell.restarting")
-            } else {
-                tr("shell.restart_to_update")
-            })
-            .into_any_element(),
-    )
+    let label = if installing {
+        tr("shell.restarting")
+    } else {
+        tr("shell.restart_to_update")
+    };
+    Some(pill_button(label, installing, on_restart))
+}
+
+/// The accent button of the title bar that offers or finishes an update. It is part of the
+/// window, so using it takes no focus from the chat.
+pub fn pill_button(
+    label: String,
+    busy: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .id("title-update-restart")
+        .debug_selector(|| "shell/title-bar/update".into())
+        .flex_none()
+        .h(px(24.))
+        .px(px(10.))
+        .flex()
+        .items_center()
+        .rounded(px(6.))
+        .bg(theme::accent())
+        .text_color(theme::on_accent())
+        .text_size(px(12.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .when(!busy, |button| {
+            button
+                .cursor_pointer()
+                .hover(|button| button.bg(theme::accent_text()))
+                .on_click(on_click)
+        })
+        .when(busy, |button| button.opacity(0.7))
+        .child(label)
+        .into_any_element()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
