@@ -7,7 +7,7 @@ use gpui_kit::*;
 mod palette;
 
 pub use palette::{
-    AMOLED, LIGHT, Palette, active_palette as palette, build, build_for, set_active,
+    AMOLED, LIGHT, Palette, active_palette as palette, build, build_for, preset_palette, set_active,
 };
 
 const FONT_FAMILY: &str = "Google Sans Flex";
@@ -208,6 +208,18 @@ pub fn surface() -> Hsla {
 
 pub fn surface_raised() -> Hsla {
     color(palette().surface_raised)
+}
+
+pub fn sidebar() -> Hsla {
+    color(palette().sidebar)
+}
+
+pub fn sidebar_selected() -> Hsla {
+    color(palette().sidebar_selected)
+}
+
+pub fn sidebar_hover() -> Hsla {
+    color(palette().sidebar_hover)
 }
 
 pub fn row_hover() -> Hsla {

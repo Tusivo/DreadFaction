@@ -1,4 +1,5 @@
 use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::rows::{
@@ -7,7 +8,7 @@ use super::rows::{
 use crate::active_appearance;
 use crate::active_locale;
 use crate::app_state::AppState;
-use crate::appearance::{Accent, AppIcon, Scheme};
+use crate::appearance::{Accent, AppIcon, AppearanceSettings, Preset, Scheme};
 use crate::i18n::tr;
 use crate::theme;
 use crate::views::title_bar::app_icon_image;
@@ -83,12 +84,26 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             SharedString::from(format!("settings-scheme-{}", scheme.key())),
             scheme.label(),
             scheme == current.scheme,
-            scheme_preview(scheme, current.accent, current.soft),
+            preview_of(&AppearanceSettings { scheme, ..current }),
         )
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(scheme, now.accent, now.soft, &store, cx);
+            active_appearance::set_theme(scheme, now.accent, now.soft, now.preset, &store, cx);
+        })
+    });
+    let preset_tiles = Preset::ALL.into_iter().map(|preset| {
+        let app = app.clone();
+        tile(
+            SharedString::from(format!("settings-preset-{}", preset.key())),
+            preset.label(),
+            preset == current.preset,
+            preview_of(&AppearanceSettings { preset, ..current }),
+        )
+        .on_click(move |_, _, cx| {
+            let store = app.read(cx).store.clone();
+            let now = active_appearance::current(cx);
+            active_appearance::set_theme(now.scheme, now.accent, now.soft, preset, &store, cx);
         })
     });
     let accent_swatches = Accent::ALL.into_iter().map(|accent| {
@@ -102,7 +117,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(now.scheme, accent, now.soft, &store, cx);
+            active_appearance::set_theme(now.scheme, accent, now.soft, now.preset, &store, cx);
         })
     });
     let softer = {
@@ -117,7 +132,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(now.scheme, now.accent, !now.soft, &store, cx);
+            active_appearance::set_theme(now.scheme, now.accent, !now.soft, now.preset, &store, cx);
         })
     };
     v_flex()
@@ -136,16 +151,27 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         ))
         .child(caption(tr("settings.caption.theme")))
         .child(choice_group(
-            tr("settings.appearance.scheme"),
-            tr("settings.appearance.scheme_detail"),
-            scheme_tiles,
+            tr("settings.appearance.preset"),
+            tr("settings.appearance.preset_detail"),
+            preset_tiles,
         ))
-        .child(choice_group(
-            tr("settings.appearance.accent"),
-            tr("settings.appearance.accent_detail"),
-            accent_swatches,
-        ))
-        .child(softer)
+        // A theme that has no light version stays dark, so the choice would do nothing.
+        .when(current.preset.has_light(), |page| {
+            page.child(choice_group(
+                tr("settings.appearance.scheme"),
+                tr("settings.appearance.scheme_detail"),
+                scheme_tiles,
+            ))
+        })
+        // The ready-made themes bring their own accent and surfaces.
+        .when(current.preset == Preset::Standard, |page| {
+            page.child(choice_group(
+                tr("settings.appearance.accent"),
+                tr("settings.appearance.accent_detail"),
+                accent_swatches,
+            ))
+            .child(softer)
+        })
         .child(caption(tr("settings.caption.regional_format")))
         .children(super::regional::rows(app, cx))
         .child(caption(tr("settings.caption.app_icon")))
@@ -215,8 +241,9 @@ fn preview_frame(background: Hsla) -> Div {
         .bg(background)
 }
 
-fn scheme_preview(scheme: Scheme, accent: Accent, soft: bool) -> Div {
-    let palette = app_base::theme::build(scheme, accent, soft);
+/// A small picture of the theme these settings would give.
+fn preview_of(settings: &AppearanceSettings) -> Div {
+    let palette = app_base::theme::build_for(settings);
     preview_frame(theme::color(palette.background))
         .flex()
         .gap(px(6.))
@@ -226,7 +253,7 @@ fn scheme_preview(scheme: Scheme, accent: Accent, soft: bool) -> Div {
                 .w(px(36.))
                 .h_full()
                 .rounded(px(4.))
-                .bg(theme::color(palette.surface_raised)),
+                .bg(theme::color(palette.sidebar)),
         )
         .child(
             v_flex()

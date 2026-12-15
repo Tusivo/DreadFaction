@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, LazyLock, RwLock};
 
-use crate::appearance::{Accent, AppearanceSettings, Scheme};
+use crate::appearance::{Accent, AppearanceSettings, Preset, Scheme};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Palette {
@@ -12,6 +12,10 @@ pub struct Palette {
     pub background: u32,
     pub surface: u32,
     pub surface_raised: u32,
+    /// The chat list on the left, a step apart from the message pane beside it.
+    pub sidebar: u32,
+    pub sidebar_hover: u32,
+    pub sidebar_selected: u32,
     pub row_hover: u32,
     pub popup: u32,
     pub popup_hover: u32,
@@ -68,6 +72,9 @@ pub const AMOLED: Palette = Palette {
     background: 0x000000,
     surface: 0x000000,
     surface_raised: 0x17171a,
+    sidebar: 0x111114,
+    sidebar_hover: 0x1b1b1f,
+    sidebar_selected: 0x202026,
     row_hover: 0x0e0e10,
     popup: 0x111113,
     popup_hover: 0x1e1e22,
@@ -122,8 +129,11 @@ pub const AMOLED: Palette = Palette {
 pub const LIGHT: Palette = Palette {
     light: true,
     background: 0xffffff,
-    surface: 0xf5f5f7,
+    surface: 0xffffff,
     surface_raised: 0xebebef,
+    sidebar: 0xeeeef2,
+    sidebar_hover: 0xe3e3e9,
+    sidebar_selected: 0xffffff,
     row_hover: 0xf0f0f3,
     popup: 0xffffff,
     popup_hover: 0xededf1,
@@ -191,7 +201,122 @@ pub fn build(scheme: Scheme, accent: Accent, soft: bool) -> Palette {
 }
 
 pub fn build_for(settings: &AppearanceSettings) -> Palette {
-    build(settings.scheme, settings.accent, settings.soft)
+    if settings.preset == Preset::Standard {
+        return build(settings.scheme, settings.accent, settings.soft);
+    }
+    let light = settings.scheme == Scheme::Light && settings.preset.has_light();
+    preset_palette(settings.preset, light)
+}
+
+/// The colors a ready-made theme is made of: the message pane, the chat list beside it, the
+/// raised rows, three text strengths, the accent and the signal colors. Values come from each
+/// theme's own published palette, with the dimmest text nudged where it was too faint to read.
+struct Colors {
+    base: u32,
+    sidebar: u32,
+    raised: u32,
+    text: u32,
+    soft: u32,
+    muted: u32,
+    faint: u32,
+    accent: u32,
+    green: u32,
+    red: u32,
+    amber: u32,
+}
+
+fn colors_of(preset: Preset, light: bool) -> Colors {
+    let c = |base, sidebar, raised, text, soft, muted, faint, accent, green, red, amber| Colors {
+        base,
+        sidebar,
+        raised,
+        text,
+        soft,
+        muted,
+        faint,
+        accent,
+        green,
+        red,
+        amber,
+    };
+    match (preset, light) {
+        (Preset::Catppuccin, false) => c(
+            0x1e1e2e, 0x181825, 0x313244, 0xcdd6f4, 0xbac2de, 0xa6adc8, 0x8087a2, 0x89b4fa,
+            0xa6e3a1, 0xf38ba8, 0xf9e2af,
+        ),
+        (Preset::Catppuccin, true) => c(
+            0xeff1f5, 0xe6e9ef, 0xdce0e8, 0x383b53, 0x414459, 0x555870, 0x666a80, 0x1a56d0,
+            0x40a02b, 0xd20f39, 0xdf8e1d,
+        ),
+        (Preset::TokyoNight, _) => c(
+            0x1a1b26, 0x16161e, 0x292e42, 0xc0caf5, 0xb5bddc, 0x9aa5ce, 0x737aa2, 0x7aa2f7,
+            0x9ece6a, 0xf7768e, 0xe0af68,
+        ),
+        (Preset::RosePine, false) => c(
+            0x191724, 0x1f1d2e, 0x26233a, 0xe0def4, 0xcfcce6, 0x9491ad, 0x7d7996, 0xc4a7e7,
+            0x9ccfd8, 0xeb6f92, 0xf6c177,
+        ),
+        (Preset::RosePine, true) => c(
+            0xfaf4ed, 0xf2e9e1, 0xe4dcd7, 0x3b3756, 0x444060, 0x625e7c, 0x6f6b88, 0x68587a,
+            0x286983, 0xb4637a, 0xea9d34,
+        ),
+        (Preset::Nord, _) => c(
+            0x2e3440, 0x272c36, 0x3b4252, 0xeceff4, 0xd8dee9, 0xa8b2c4, 0x8693ab, 0x88c0d0,
+            0xa3be8c, 0xbf616a, 0xebcb8b,
+        ),
+        (Preset::Dracula, _) | (Preset::Standard, _) => c(
+            0x282a36, 0x21222c, 0x44475a, 0xf8f8f2, 0xe2e2dc, 0xb7bbd3, 0x959cc0, 0xc9a7f9,
+            0x50fa7b, 0xff5555, 0xffb86c,
+        ),
+    }
+}
+
+pub fn preset_palette(preset: Preset, light: bool) -> Palette {
+    let colors = colors_of(preset, light);
+    let mut p = if light { LIGHT } else { AMOLED };
+    let (base, text, accent) = (colors.base, colors.text, colors.accent);
+    p.background = base;
+    p.surface = base;
+    p.surface_raised = colors.raised;
+    p.sidebar = colors.sidebar;
+    p.sidebar_hover = mix(colors.sidebar, text, 0.07);
+    p.sidebar_selected = colors.raised;
+    p.row_hover = mix(base, text, 0.05);
+    p.popup = colors.sidebar;
+    p.popup_hover = colors.raised;
+    p.popup_nested = mix(colors.sidebar, colors.raised, 0.5);
+    p.popup_nested_hover = colors.raised;
+    p.reply_surface = colors.sidebar;
+    p.border = mix(base, text, 0.1);
+    p.border_strong = mix(base, text, 0.2);
+    p.foreground = text;
+    p.text_strong = text;
+    p.text_soft = colors.soft;
+    p.text_muted = colors.muted;
+    p.text_faint = colors.faint;
+    p.accent = accent;
+    p.accent_text = accent;
+    p.accent_soft = mix(accent, text, 0.4);
+    p.accent_strong = mix(accent, base, 0.3);
+    p.on_accent = base;
+    p.bubble_own = mix(base, accent, 0.12);
+    p.bubble_other = colors.sidebar;
+    p.reaction_on_own = mix(base, accent, 0.3);
+    p.mention_background = mix(base, accent, 0.12);
+    p.mention_background_own = mix(base, accent, 0.18);
+    p.own_meta = colors.soft;
+    p.own_read = p.accent_soft;
+    p.drop_background = with_alpha(accent, 0x14);
+    p.selection = with_alpha(accent, 0x59);
+    p.rule_own = mix(base, accent, 0.45);
+    p.badge_muted = p.border_strong;
+    p.toast_mention = mix(base, accent, 0.08);
+    p.green = colors.green;
+    p.red = colors.red;
+    p.red_soft = mix(colors.red, text, 0.25);
+    p.red_tint = mix(colors.red, text, 0.4);
+    p.amber = colors.amber;
+    p
 }
 
 fn soften(palette: &mut Palette) {
@@ -199,6 +324,9 @@ fn soften(palette: &mut Palette) {
         palette.background = 0xf3f3f6;
         palette.surface = 0xeaeaee;
         palette.surface_raised = 0xdedee4;
+        palette.sidebar = 0xdcdce2;
+        palette.sidebar_hover = 0xd3d3da;
+        palette.sidebar_selected = 0xf3f3f6;
         palette.row_hover = 0xe8e8ec;
         palette.popup = 0xf8f8fa;
         palette.popup_hover = 0xe4e4ea;
@@ -214,6 +342,9 @@ fn soften(palette: &mut Palette) {
         palette.background = 0x121214;
         palette.surface = 0x161618;
         palette.surface_raised = 0x25252b;
+        palette.sidebar = 0x1e1e22;
+        palette.sidebar_hover = 0x28282d;
+        palette.sidebar_selected = 0x2c2c33;
         palette.row_hover = 0x1b1b1f;
         palette.popup = 0x1c1c20;
         palette.popup_hover = 0x2a2a30;
@@ -368,6 +499,9 @@ mod tests {
         let grounds = [
             palette.background,
             palette.surface,
+            palette.sidebar,
+            palette.sidebar_hover,
+            palette.sidebar_selected,
             palette.reply_surface,
             palette.row_hover,
             palette.surface_raised,
@@ -410,6 +544,24 @@ mod tests {
     }
 
     #[test]
+    fn the_chat_list_stands_apart_from_the_message_pane() {
+        assert_eq!(AMOLED.surface, 0x000000);
+        assert_eq!(LIGHT.surface, 0xffffff);
+        for scheme in Scheme::ALL {
+            for soft in [false, true] {
+                let palette = build(scheme, Accent::Blue, soft);
+                assert_ne!(palette.sidebar, palette.surface, "{scheme:?} soft {soft}");
+                assert!(
+                    contrast(palette.sidebar, palette.surface) >= 1.05,
+                    "{scheme:?} soft {soft}: {:.3}",
+                    contrast(palette.sidebar, palette.surface)
+                );
+                assert_ne!(palette.sidebar_hover, palette.sidebar);
+            }
+        }
+    }
+
+    #[test]
     fn the_default_choices_keep_the_original_theme() {
         assert_eq!(build(Scheme::Dark, Accent::Blue, false), AMOLED);
         assert_eq!(build(Scheme::Light, Accent::Blue, false), LIGHT);
@@ -431,6 +583,38 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_theme_stays_readable_and_keeps_its_chat_list_apart() {
+        for preset in Preset::ALL.into_iter().filter(|p| *p != Preset::Standard) {
+            for light in [false, true] {
+                let palette = preset_palette(preset, light && preset.has_light());
+                let label = format!("{preset:?} light {light}");
+                checked(&palette, &label);
+                assert!(
+                    contrast(palette.sidebar, palette.surface) >= 1.05,
+                    "{label}: chat list {:.3}",
+                    contrast(palette.sidebar, palette.surface)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_theme_only_goes_light_when_it_has_a_light_version() {
+        let mut settings = AppearanceSettings {
+            scheme: Scheme::Light,
+            preset: Preset::Nord,
+            ..AppearanceSettings::default()
+        };
+        assert!(!build_for(&settings).light);
+        settings.preset = Preset::Catppuccin;
+        assert!(build_for(&settings).light);
+        settings.scheme = Scheme::Dark;
+        assert!(!build_for(&settings).light);
+        settings.preset = Preset::Standard;
+        assert_eq!(build_for(&settings), AMOLED);
     }
 
     #[test]

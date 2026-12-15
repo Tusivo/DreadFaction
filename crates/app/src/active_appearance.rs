@@ -61,17 +61,21 @@ pub fn set_theme(
     scheme: appearance::Scheme,
     accent: appearance::Accent,
     soft: bool,
+    preset: appearance::Preset,
     store: &Store,
     cx: &mut App,
 ) -> bool {
     let current = current(cx);
-    if (current.scheme, current.accent, current.soft) == (scheme, accent, soft) {
+    if (current.scheme, current.accent, current.soft, current.preset)
+        == (scheme, accent, soft, preset)
+    {
         return false;
     }
     let settings = AppearanceSettings {
         scheme,
         accent,
         soft,
+        preset,
         ..current
     };
     store_settings(settings, store, cx);

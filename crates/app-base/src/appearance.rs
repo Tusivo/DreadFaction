@@ -6,6 +6,7 @@ const ZOOM_KEY: &str = "zoom";
 const SCHEME_KEY: &str = "scheme";
 const ACCENT_KEY: &str = "accent";
 const SOFT_KEY: &str = "soft";
+const PRESET_KEY: &str = "preset";
 pub const ZOOM_STEPS: [f32; 14] = [
     0.5, 0.67, 0.75, 0.8, 0.9, 1., 1.1, 1.25, 1.5, 1.75, 2., 2.5, 3., 4.,
 ];
@@ -135,6 +136,64 @@ impl Accent {
     }
 }
 
+/// A ready-made look, with its own colors for the window, the chat list and the accent.
+/// The standard look is the black or white theme with the accent and softness chosen below.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Preset {
+    #[default]
+    Standard,
+    Catppuccin,
+    TokyoNight,
+    RosePine,
+    Nord,
+    Dracula,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 6] = [
+        Preset::Standard,
+        Preset::Catppuccin,
+        Preset::TokyoNight,
+        Preset::RosePine,
+        Preset::Nord,
+        Preset::Dracula,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Preset::Standard => "standard",
+            Preset::Catppuccin => "catppuccin",
+            Preset::TokyoNight => "tokyo-night",
+            Preset::RosePine => "rose-pine",
+            Preset::Nord => "nord",
+            Preset::Dracula => "dracula",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Preset> {
+        Preset::ALL.into_iter().find(|preset| preset.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Preset::Standard => "Standard",
+            Preset::Catppuccin => "Catppuccin",
+            Preset::TokyoNight => "Tokyo Night",
+            Preset::RosePine => "Rosé Pine",
+            Preset::Nord => "Nord",
+            Preset::Dracula => "Dracula",
+        }
+    }
+
+    /// Whether the preset has a light version. The others stay dark when Light is chosen.
+    pub fn has_light(self) -> bool {
+        matches!(
+            self,
+            Preset::Standard | Preset::Catppuccin | Preset::RosePine
+        )
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppearanceSettings {
     pub app_icon: AppIcon,
@@ -143,6 +202,7 @@ pub struct AppearanceSettings {
     pub accent: Accent,
     /// Dark gray instead of pure black, or light gray instead of white.
     pub soft: bool,
+    pub preset: Preset,
 }
 
 impl Default for AppearanceSettings {
@@ -153,6 +213,7 @@ impl Default for AppearanceSettings {
             scheme: Scheme::default(),
             accent: Accent::default(),
             soft: false,
+            preset: Preset::default(),
         }
     }
 }
@@ -198,12 +259,13 @@ pub fn save(store: &Store, settings: &AppearanceSettings) {
 
 fn serialize(settings: &AppearanceSettings) -> String {
     format!(
-        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}",
+        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}\n{PRESET_KEY}={}",
         settings.app_icon.key(),
         settings.zoom,
         settings.scheme.key(),
         settings.accent.key(),
-        settings.soft
+        settings.soft,
+        settings.preset.key()
     )
 }
 
@@ -236,6 +298,11 @@ fn parse(text: &str) -> AppearanceSettings {
                     settings.soft = soft;
                 }
             }
+            Some((PRESET_KEY, value)) => {
+                if let Some(preset) = Preset::from_key(value) {
+                    settings.preset = preset;
+                }
+            }
             _ => {}
         }
     }
@@ -254,6 +321,7 @@ mod tests {
             scheme: Scheme::Light,
             accent: Accent::Teal,
             soft: true,
+            preset: Preset::Nord,
         };
         assert_eq!(parse(&serialize(&settings)), settings);
     }
@@ -277,6 +345,7 @@ mod tests {
             scheme: Scheme::Light,
             accent: Accent::Violet,
             soft: true,
+            preset: Preset::Dracula,
         };
         save(&store, &changed);
         assert_eq!(load(&store), changed);

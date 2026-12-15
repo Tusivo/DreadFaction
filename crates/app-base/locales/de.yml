@@ -191,6 +191,8 @@ settings:
     teams_channels: Teams und Kanäle
     show_preview: Nachrichtenvorschau anzeigen
   appearance:
+    preset: Design
+    preset_detail: Fertige Designs. Standard folgt dem Farbschema, der Akzentfarbe und der Weichheit darunter.
     scheme: Farbschema
     scheme_detail: Änderungen gelten sofort
     accent: Akzentfarbe

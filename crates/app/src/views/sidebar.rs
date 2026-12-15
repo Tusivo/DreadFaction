@@ -904,7 +904,7 @@ impl SidebarView {
             .items_center()
             .rounded(px(6.))
             .cursor_pointer()
-            .hover(|header| header.bg(theme::row_hover()))
+            .hover(|header| header.bg(theme::sidebar_hover()))
             .when_some(drop_target, |header, drop_target| {
                 header
                     .drag_over::<DraggedChat>(|style, _, _, _| {
@@ -969,7 +969,7 @@ impl SidebarView {
             .items_center()
             .rounded(px(6.))
             .cursor_pointer()
-            .hover(|header| header.bg(theme::row_hover()))
+            .hover(|header| header.bg(theme::sidebar_hover()))
             .child(icon(
                 if collapsed {
                     IconName::ChevronRight
@@ -1027,7 +1027,7 @@ impl SidebarView {
             .accessibility_label(label.clone())
             .tooltip(label.clone())
             .toggled(selected)
-            .when(selected, |button| button.bg(theme::surface_raised()))
+            .when(selected, |button| button.bg(theme::sidebar_selected()))
             .child(symbol(glyph, QUICK_ICON_SIZE, theme::text_soft()))
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
@@ -1053,8 +1053,10 @@ impl SidebarView {
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
-            .when(selected, |row| row.bg(theme::surface_raised()))
-            .when(!selected, |row| row.hover(|row| row.bg(theme::row_hover())))
+            .when(selected, |row| row.bg(theme::sidebar_selected()))
+            .when(!selected, |row| {
+                row.hover(|row| row.bg(theme::sidebar_hover()))
+            })
             .child(symbol(glyph, QUICK_ICON_SIZE, theme::text_soft()))
             .child(
                 div()
@@ -1088,7 +1090,7 @@ impl SidebarView {
             .cursor_pointer()
             .text_size(px(12.5))
             .text_color(theme::accent_text())
-            .hover(|row| row.bg(theme::row_hover()))
+            .hover(|row| row.bg(theme::sidebar_hover()))
             .child(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let id = toggle_id.clone();
@@ -1281,8 +1283,10 @@ impl SidebarView {
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
-            .when(selected, |row| row.bg(theme::surface_raised()))
-            .when(!selected, |row| row.hover(|row| row.bg(theme::row_hover())))
+            .when(selected, |row| row.bg(theme::sidebar_selected()))
+            .when(!selected, |row| {
+                row.hover(|row| row.bg(theme::sidebar_hover()))
+            })
             .on_drag(dragged, |dragged, _, _, cx| {
                 let title = dragged.title.clone();
                 cx.new(|_| DragGhost { title })
@@ -1532,8 +1536,10 @@ impl SidebarView {
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
-            .when(selected, |row| row.bg(theme::surface_raised()))
-            .when(!selected, |row| row.hover(|row| row.bg(theme::row_hover())))
+            .when(selected, |row| row.bg(theme::sidebar_selected()))
+            .when(!selected, |row| {
+                row.hover(|row| row.bg(theme::sidebar_hover()))
+            })
             .child(team_avatar(team_photo, &team.name, &team.id, 28., 7.))
             .child(
                 v_flex()
@@ -1645,7 +1651,7 @@ impl SidebarView {
                 .items_center()
                 .rounded(px(8.))
                 .cursor_pointer()
-                .hover(|row| row.bg(theme::row_hover()))
+                .hover(|row| row.bg(theme::sidebar_hover()))
                 .child(icon(
                     if expanded {
                         IconName::ChevronDown
@@ -1760,7 +1766,7 @@ impl SidebarView {
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
-            .hover(|row| row.bg(theme::row_hover()))
+            .hover(|row| row.bg(theme::sidebar_hover()))
             .text_size(px(13.5))
             .text_color(theme::accent_text())
             .child(if open {
@@ -1790,7 +1796,7 @@ impl SidebarView {
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
-            .hover(|row| row.bg(theme::row_hover()))
+            .hover(|row| row.bg(theme::sidebar_hover()))
             .child(icon(
                 if open {
                     IconName::ChevronDown
@@ -1833,9 +1839,9 @@ impl SidebarView {
             .items_center()
             .rounded(px(8.))
             .cursor_pointer()
-            .when(is_selected, |row| row.bg(theme::surface_raised()))
+            .when(is_selected, |row| row.bg(theme::sidebar_selected()))
             .when(!is_selected, |row| {
-                row.hover(|row| row.bg(theme::row_hover()))
+                row.hover(|row| row.bg(theme::sidebar_hover()))
             })
             .child(
                 h_flex()
@@ -2397,7 +2403,7 @@ impl Render for SidebarView {
             .w(px(self.state.read(cx).sidebar_width))
             .h_full()
             .flex_none()
-            .bg(theme::surface())
+            .bg(theme::sidebar())
             .rounded(px(10.))
             .overflow_hidden()
             .children(header)

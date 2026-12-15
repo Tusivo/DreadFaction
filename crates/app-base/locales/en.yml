@@ -191,6 +191,8 @@ settings:
     teams_channels: Teams and channels
     show_preview: Show message preview
   appearance:
+    preset: Theme
+    preset_detail: Ready-made looks. Standard follows the color scheme, accent and softness below.
     scheme: Color scheme
     scheme_detail: Changes apply right away
     accent: Accent color
