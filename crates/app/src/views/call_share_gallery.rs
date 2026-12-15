@@ -5,14 +5,14 @@ use gpui_kit::component::{h_flex, tooltip::Tooltip, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::call_mini_window::{CONTROL_SIZE, WINDOW_RADIUS};
+use super::call_mini_window::{CONTROL_SIZE, WINDOW_RADIUS, share_preview};
 use super::call_view::{
     camera_button, leave_button, mute_button, plain_own_tile, plain_person_tile, round_control,
 };
 use crate::app_state::AppState;
 use crate::call::share_overlay::{
-    GALLERY_CONTROLS_HEIGHT, GALLERY_DIVIDER_HEIGHT, GALLERY_INSET, GALLERY_TILE_WIDTH,
-    GALLERY_TITLE_HEIGHT, gallery_candidates,
+    GALLERY_CONTROLS_HEIGHT, GALLERY_DIVIDER_HEIGHT, GALLERY_INSET, GALLERY_TILE_HEIGHT,
+    GALLERY_TILE_WIDTH, GALLERY_TITLE_HEIGHT, gallery_candidates,
 };
 use crate::call::{CallWindows, TileSize};
 use crate::theme;
@@ -166,6 +166,10 @@ impl Render for ShareGalleryView {
             .bg(theme::surface())
             .text_color(theme::text())
             .child(title_bar(&self.windows))
+            .children(
+                share_preview(state, model, now, GALLERY_TILE_WIDTH, GALLERY_TILE_HEIGHT)
+                    .filter(|_| layout.preview),
+            )
             .children(tiles)
             .when(layout.divider, |column| {
                 column.child(divider(layout.overflow))

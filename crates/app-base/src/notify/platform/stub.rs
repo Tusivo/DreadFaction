@@ -37,6 +37,7 @@ pub fn stack_group_above(_shared: NativeHandle, _group: &[NativeHandle]) {}
 pub fn show_window_inactive(_handle: NativeHandle) {}
 
 pub fn exclude_from_capture(_handle: NativeHandle) {}
+pub fn set_hidden_from_capture(_handle: NativeHandle, _hidden: bool) {}
 
 #[cfg(target_os = "linux")]
 pub fn make_window_click_through(window: &Window) {

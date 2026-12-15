@@ -113,11 +113,13 @@ pub struct GalleryLayout {
     pub overflow: usize,
     pub divider: bool,
     pub self_tile: bool,
+    /// The preview of what the user is sharing, above the other tiles.
+    pub preview: bool,
 }
 
 impl GalleryLayout {
     pub fn height(&self) -> f32 {
-        let segments = self.tiles + usize::from(self.self_tile);
+        let segments = self.tiles + usize::from(self.self_tile) + usize::from(self.preview);
         let gaps = (segments + usize::from(self.divider)).saturating_sub(1);
         GALLERY_TITLE_HEIGHT
             + GALLERY_INSET
@@ -139,6 +141,8 @@ pub fn gallery_layout(others: usize, self_tile: bool, available_height: f32) -> 
         overflow: others - tiles,
         divider: others > 0 && self_tile,
         self_tile,
+        // The gallery only shows while sharing.
+        preview: true,
     };
     let mut layout = build(others.min(GALLERY_MAX_TILES));
     while layout.tiles > 1 && layout.height() > available_height {
@@ -353,13 +357,14 @@ mod tests {
                 tiles: 4,
                 overflow: 5,
                 divider: true,
-                self_tile: true
+                self_tile: true,
+                preview: true
             }
         );
         let expected = GALLERY_TITLE_HEIGHT
-            + 5. * GALLERY_TILE_HEIGHT
+            + 6. * GALLERY_TILE_HEIGHT
             + GALLERY_DIVIDER_HEIGHT
-            + 7. * GALLERY_INSET
+            + 8. * GALLERY_INSET
             + GALLERY_CONTROLS_HEIGHT;
         assert!((layout.height() - expected).abs() < 0.01);
     }
@@ -371,6 +376,7 @@ mod tests {
             overflow: 0,
             divider: false,
             self_tile: false,
+            preview: false,
         }
         .height();
         assert_eq!(chrome, 78.);
@@ -379,8 +385,8 @@ mod tests {
 
     #[test]
     fn gallery_drops_tiles_to_fit_a_short_screen() {
-        let layout = gallery_layout(9, true, 500.);
-        assert!(layout.height() <= 500.);
+        let layout = gallery_layout(9, true, 610.);
+        assert!(layout.height() <= 610.);
         assert_eq!(layout.tiles, 2);
         assert_eq!(layout.overflow, 7);
         assert_eq!(gallery_layout(9, true, 10.).tiles, 1);

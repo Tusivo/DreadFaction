@@ -47,7 +47,7 @@ impl CallPictures {
         self.shown
             .get(key)
             .filter(|shown| {
-                *key == VideoKey::Screen
+                matches!(key, VideoKey::Screen | VideoKey::LocalScreen)
                     || now.saturating_duration_since(shown.updated) < STALE_AFTER
             })
             .map(|shown| shown.image.clone())

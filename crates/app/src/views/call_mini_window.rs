@@ -20,6 +20,8 @@ pub(super) const WINDOW_RADIUS: f32 = 10.;
 const SELF_VIEW_WIDTH: f32 = 80.;
 const SELF_VIEW_HEIGHT: f32 = 45.;
 const SPEAKER_AVATAR: f32 = 56.;
+const SHARE_PREVIEW_WIDTH: f32 = 112.;
+const SHARE_PREVIEW_HEIGHT: f32 = 63.;
 const CHIP_BACKGROUND: f32 = 0.6;
 const SHADE_BACKGROUND: f32 = 0.55;
 
@@ -177,6 +179,40 @@ pub(super) fn self_view(state: &AppState, model: &CallModel, now: Instant) -> Op
     )
 }
 
+/// The screen or window being sent to the others, while the user shares.
+pub(super) fn share_preview(
+    state: &AppState,
+    model: &CallModel,
+    now: Instant,
+    width: f32,
+    height: f32,
+) -> Option<Div> {
+    let call = state
+        .call
+        .as_ref()
+        .filter(|_| model.local_share_source.is_some())?;
+    Some(
+        div()
+            .w(px(width))
+            .h(px(height))
+            .flex_none()
+            .overflow_hidden()
+            .rounded(px(6.))
+            .border_1()
+            .border_color(theme::border_strong())
+            .bg(hsla(0., 0., 0., 1.))
+            .children(
+                call.pictures
+                    .live(&VideoKey::LocalScreen, now)
+                    .map(|image| {
+                        img(ImageSource::Render(image))
+                            .size_full()
+                            .object_fit(ObjectFit::Contain)
+                    }),
+            ),
+    )
+}
+
 pub(super) fn speaker_speaking(model: &CallModel) -> bool {
     speaker_tile(model).is_some_and(|tile| model.tile_speaking(tile))
 }
@@ -272,7 +308,11 @@ impl Render for MiniWindowView {
                         speaker_name
                             .map(|name| div().absolute().bottom(px(6.)).left(px(8.)).child(name)),
                     )
-                    .children(self_view(state, model, now)),
+                    .children(self_view(state, model, now))
+                    .children(
+                        share_preview(state, model, now, SHARE_PREVIEW_WIDTH, SHARE_PREVIEW_HEIGHT)
+                            .map(|preview| preview.absolute().bottom(px(6.)).right(px(8.))),
+                    ),
             )
             .child(
                 controls_row(

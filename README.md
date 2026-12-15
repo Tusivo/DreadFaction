@@ -4,8 +4,6 @@
 
 # DreadFaction
 
-This will be a very lightweight version of Microslop Beans.
-
 A native Microsoft Teams chat client written in Rust, with one all-black AMOLED theme.
 
 [Download](https://github.com/tusivo/DreadFaction/releases/latest) ·

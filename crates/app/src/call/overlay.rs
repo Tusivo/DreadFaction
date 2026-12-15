@@ -55,6 +55,7 @@ struct Placed {
     retry: Option<ScreenRect>,
     anchor: Option<NativeHandle>,
     visible: bool,
+    hidden_from_capture: bool,
 }
 
 impl Placed {
@@ -707,10 +708,13 @@ impl CallWindows {
                 let work = mini_work_area(main_work, self.mini_saved, platform::work_area_at);
                 let rect = mini_rect(work, self.mini_saved);
                 self.ensure_window(Role::Mini, rect, work.scale, false, cx);
+                // It previews the shared screen, so capturing it would mirror it endlessly.
+                self.hide_from_capture(Role::Mini, self.share.is_some());
             }
             (Monitor::Gallery, Some(main_work)) => {
                 self.close(Role::Mini, cx);
                 self.place_gallery(main_work, cx);
+                self.hide_from_capture(Role::Gallery, true);
             }
             _ => {
                 self.close(Role::Mini, cx);
@@ -808,6 +812,16 @@ impl CallWindows {
         }
     }
 
+    fn hide_from_capture(&mut self, role: Role, hidden: bool) {
+        if let Some(placed) = self.windows.get_mut(&role)
+            && placed.hidden_from_capture != hidden
+            && let Some(native) = placed.native
+        {
+            platform::set_hidden_from_capture(native, hidden);
+            placed.hidden_from_capture = hidden;
+        }
+    }
+
     fn close(&mut self, role: Role, cx: &mut Context<Self>) {
         if let Some(placed) = self.windows.remove(&role) {
             placed
@@ -867,6 +881,7 @@ impl CallWindows {
                     retry: None,
                     anchor: None,
                     visible: true,
+                    hidden_from_capture: excluded_from_capture(role.surface()),
                 }
             });
             controller.update(cx, |this, _| {
