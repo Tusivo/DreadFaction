@@ -1,4 +1,6 @@
-; The Windows installer: puts DreadFaction into Program Files. Built by build-windows.ps1 with
+; The Windows installer: puts DreadFaction into the user's own Programs folder, so updates
+; need no administrator prompt. Setup offers an all-users install in Program Files as a choice.
+; Built by build-windows.ps1 with
 ; Inno Setup 6, which passes AppVersion and SourceExe.
 [Setup]
 AppId={{B4A9C2E1-7F3D-4C58-9E21-6D0B8A5F1C47}
@@ -9,7 +11,9 @@ AppPublisherURL=https://github.com/tusivo/DreadFaction
 DefaultDirName={autopf}\DreadFaction
 DisableProgramGroupPage=yes
 DisableDirPage=auto
-PrivilegesRequired=admin
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+UsePreviousPrivileges=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE

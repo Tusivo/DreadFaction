@@ -130,6 +130,8 @@ pub struct CallWindows {
     seen_viewing: Option<bool>,
     work_area: Option<WorkArea>,
     minimized: bool,
+    /// What the log last said about the small window, so only changes are written.
+    logged_monitor: Option<Monitor>,
     windows: HashMap<Role, Placed>,
     opening: HashSet<Role>,
     share: Option<ShareSession>,
@@ -215,6 +217,7 @@ impl CallWindows {
             seen_viewing: None,
             work_area: None,
             minimized: false,
+            logged_monitor: None,
             windows: HashMap::new(),
             opening: HashSet::new(),
             share: None,
@@ -415,6 +418,9 @@ impl CallWindows {
             _ => {
                 self.seen_viewing = Some(viewing);
                 if viewing && self.minimized {
+                    app_base::diagnostics::record(
+                        "overlay: the call asked to be viewed, so the call window is restored",
+                    );
                     self.raise_stage(cx);
                 } else if !viewing && !self.minimized {
                     stage
@@ -459,6 +465,9 @@ impl CallWindows {
             return;
         };
         let minimized = self.stage_native.is_some_and(platform::window_minimized);
+        if minimized != self.minimized {
+            app_base::diagnostics::record(format!("overlay: call window minimized {minimized}"));
+        }
         if self.minimized && !minimized {
             self.minimized_for_share = false;
         }
@@ -702,6 +711,15 @@ impl CallWindows {
             self.speaker_only,
         );
         let work = self.work_area.or_else(|| display_work_area(cx));
+        if self.logged_monitor != Some(plan.monitor) {
+            self.logged_monitor = Some(plan.monitor);
+            app_base::diagnostics::record(format!(
+                "overlay: {:?} (in call {in_call}, call window minimized {}, work area known {})",
+                plan.monitor,
+                self.minimized,
+                work.is_some()
+            ));
+        }
         match (plan.monitor, work) {
             (Monitor::Mini, Some(main_work)) => {
                 self.close(Role::Gallery, cx);

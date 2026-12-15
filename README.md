@@ -80,9 +80,11 @@ uses it for signing in.
 
 There are two downloads on [Releases](https://github.com/tusivo/DreadFaction/releases/latest):
 
-- **Installer:** `DreadFaction-Setup-<version>.exe` installs into Program Files, adds a Start
-  menu entry and can be removed under **Settings → Apps**. Windows asks for administrator
-  permission.
+- **Installer:** `DreadFaction-Setup-<version>.exe` installs for your user only, into
+  `%LOCALAPPDATA%\Programs`, with no administrator prompt. It adds a Start menu entry and can be
+  removed under **Settings → Apps**. Setup also offers an install for all users in Program
+  Files, which asks for administrator permission. Remove an older copy in Program Files first
+  (**Settings → Apps**), or you will have two. Your accounts and settings are kept.
 - **Portable:** `DreadFaction-<version>-windows-amd64.exe` runs from any folder you can write to.
 
 Windows may show a SmartScreen warning, because neither has a Windows code-signing
@@ -100,7 +102,8 @@ The app checks this repository's releases shortly after it starts and every six 
 that. When there is a newer one it asks: **Update** downloads it with a progress window, then
 **Restart now** installs it in place. **Not now** asks again the next time the app starts.
 
-For a copy installed in Program Files, Windows asks for permission before the files change.
+A copy installed for your user, or run from a folder you can write to, updates without a prompt.
+For a copy in Program Files, Windows asks for permission before the files change.
 
 **Settings → General** has a *Check now* button and a switch to turn automatic updates off.
 
