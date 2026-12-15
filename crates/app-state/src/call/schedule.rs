@@ -13,6 +13,9 @@ const HALF_HOUR_MINUTES: i64 = 30;
 /// Length of a new meeting when nothing else sets it (Teams: 30 minutes).
 pub const DEFAULT_LENGTH_MINUTES: i64 = 30;
 const READ_ONLY_MESSAGE: &str = "Meetings cannot be scheduled in read-only mode.";
+const PROPOSAL_SENT_NOTICE: &str = "Your new time was sent to the organizer.";
+const PROPOSAL_FAILED_NOTICE: &str =
+    "The new time was not sent. The organizer may not allow proposals.";
 const RESPONSE_FAILED_NOTICE: &str = "Could not send your response";
 const DELETE_FAILED_NOTICE: &str = "Could not delete the meeting";
 const DELETE_READ_ONLY_NOTICE: &str = "Meetings cannot be deleted in read-only mode.";
@@ -474,6 +477,29 @@ impl AppState {
         comment: &str,
         cx: &mut Context<Self>,
     ) {
+        self.reply_to_event(event_key, reply, comment, None, cx);
+    }
+
+    /// Declines or tentatively accepts, asking the organizer for another time.
+    pub fn propose_new_time(
+        &mut self,
+        event_key: &str,
+        reply: Reply,
+        comment: &str,
+        window: (DateTime<Utc>, DateTime<Utc>),
+        cx: &mut Context<Self>,
+    ) {
+        self.reply_to_event(event_key, reply, comment, Some(window), cx);
+    }
+
+    fn reply_to_event(
+        &mut self,
+        event_key: &str,
+        reply: Reply,
+        comment: &str,
+        proposed: Option<(DateTime<Utc>, DateTime<Utc>)>,
+        cx: &mut Context<Self>,
+    ) {
         if self.mode.read_only {
             self.raise_notice(RESPONSE_FAILED_NOTICE.to_owned(), None, cx);
             return;
@@ -508,6 +534,7 @@ impl AppState {
                         reply,
                         send_response,
                         &comment,
+                        proposed,
                     )
                     .await
             }
@@ -516,12 +543,19 @@ impl AppState {
             let sent = answered.await.is_ok_and(|result| result.is_ok());
             this.update(cx, |state, cx| {
                 if sent {
+                    if proposed.is_some() {
+                        state.raise_notice(PROPOSAL_SENT_NOTICE.to_owned(), None, cx);
+                    }
                     state.refresh_calendar(cx);
                     return;
                 }
                 state.set_event_response(&event_id, previous);
                 cx.emit(crate::app_state::AppEvent::CallHistory);
-                state.raise_notice(RESPONSE_FAILED_NOTICE.to_owned(), None, cx);
+                let notice = match proposed {
+                    Some(_) => PROPOSAL_FAILED_NOTICE,
+                    None => RESPONSE_FAILED_NOTICE,
+                };
+                state.raise_notice(notice.to_owned(), None, cx);
             })
             .ok();
         })

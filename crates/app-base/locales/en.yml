@@ -519,6 +519,10 @@ calendar:
     entire_series: Entire series
     join_link: Join link
     tracking: Tracking
+    propose_new_time: "Propose new time"
+    propose_tentative: "Send as tentative"
+    propose_decline: "Send as decline"
+    propose_invalid: "The end must be after the start."
     rsvp: RSVP
     accepted_of: "%{accepted} of %{total} accepted"
     you_responded: You responded "%{reply}"

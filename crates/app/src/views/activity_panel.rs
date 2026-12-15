@@ -133,6 +133,7 @@ impl ActivityPanel {
             message_id: stored_reply.unwrap_or_else(|| entry.message_id.clone()),
             link: entry.link.clone(),
             invite: MeetingInvite::from_activity(
+                &entry.subtype,
                 entry.link.as_deref(),
                 &entry.conversation_id,
                 entry.event_range,

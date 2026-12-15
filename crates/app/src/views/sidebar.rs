@@ -77,10 +77,10 @@ const HINT_HEIGHT: f32 = 26.;
 const SEE_MORE_HEIGHT: f32 = 26.;
 /// Space inside a row, between its edge, the picture and the text.
 const ROW_PADDING: f32 = 8.;
-const ROW_TEXT_GAP: f32 = 8.;
-const NAME_LINE_HEIGHT: f32 = 16.;
-const PREVIEW_LINE_HEIGHT: f32 = 15.;
-const TIME_TEXT: f32 = 10.5;
+const ROW_TEXT_GAP: f32 = 10.;
+const NAME_LINE_HEIGHT: f32 = 18.;
+const PREVIEW_LINE_HEIGHT: f32 = 16.;
+const TIME_TEXT: f32 = 11.;
 const FALLBACK_VIEWPORT: f32 = 900.;
 const VIEWPORT_MARGIN: f32 = 300.;
 const TEAM_ICON_SIZE: f32 = 20.;
@@ -128,10 +128,10 @@ impl RowSizes {
         }
         RowSizes {
             single_line: !previews,
-            chat: if previews { 44. } else { 36. },
-            avatar: if previews { 32. } else { 28. },
-            name_text: 13.,
-            preview_text: 11.5,
+            chat: if previews { 52. } else { 40. },
+            avatar: if previews { 36. } else { 30. },
+            name_text: 14.,
+            preview_text: 12.5,
             pinned_channel: 48.,
             team: 36.,
             channel: 32.,

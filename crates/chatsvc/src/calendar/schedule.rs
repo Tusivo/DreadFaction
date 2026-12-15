@@ -306,9 +306,12 @@ impl<T: CardTransport> Calendar<T> {
         reply: Reply,
         send_response: bool,
         comment: &str,
+        proposed: Option<(DateTime<Utc>, DateTime<Utc>)>,
     ) -> Result<()> {
+        // A new time reaches the organizer only in a response that is sent.
+        let send_response = send_response || proposed.is_some();
         let answer = self
-            .send_reply(event_id, reply, send_response, comment)
+            .send_reply(event_id, reply, send_response, comment, proposed)
             .await?;
         if answer.is_success() {
             return Ok(());
@@ -318,7 +321,7 @@ impl<T: CardTransport> Calendar<T> {
         };
         let graph_id = self.graph_event_id(ical_uid).await?;
         let retried = self
-            .send_reply(&graph_id, reply, send_response, comment)
+            .send_reply(&graph_id, reply, send_response, comment, proposed)
             .await?;
         if retried.is_success() {
             return Ok(());
@@ -395,15 +398,22 @@ impl<T: CardTransport> Calendar<T> {
         reply: Reply,
         send_response: bool,
         comment: &str,
+        proposed: Option<(DateTime<Utc>, DateTime<Utc>)>,
     ) -> Result<session::ApiResponse> {
-        let request = Request::with_body(
-            Method::Post,
-            reply_url(event_id, reply),
-            json!({
-                "comment": if send_response { comment } else { "" },
-                "sendResponse": send_response,
-            }),
-        );
+        let mut body = json!({
+            "comment": if send_response { comment } else { "" },
+            "sendResponse": send_response,
+        });
+        if let Some((start, end)) = proposed {
+            let moment = |time: DateTime<Utc>| {
+                json!({
+                    "dateTime": time.format(GRAPH_TIME_FORMAT).to_string(),
+                    "timeZone": TIME_ZONE,
+                })
+            };
+            body["proposedNewTime"] = json!({"start": moment(start), "end": moment(end)});
+        }
+        let request = Request::with_body(Method::Post, reply_url(event_id, reply), body);
         self.transport
             .send(request, Scope::graph(CALENDARS_SCOPE))
             .await
@@ -668,7 +678,7 @@ mod tests {
     async fn respond_posts_the_reply_with_the_send_flag() {
         let calendar = Calendar::with_transport(Scripted::new(vec![(202, Value::Null)]), "emea");
         calendar
-            .respond("AAMk=", None, Reply::Tentative, false, "ignored")
+            .respond("AAMk=", None, Reply::Tentative, false, "ignored", None)
             .await
             .unwrap();
         let sent = calendar.transport.sent.lock().unwrap();
@@ -686,13 +696,46 @@ mod tests {
     async fn respond_includes_comment_when_sending() {
         let calendar = Calendar::with_transport(Scripted::new(vec![(202, Value::Null)]), "emea");
         calendar
-            .respond("AAMk=", None, Reply::Accept, true, "See you there")
+            .respond("AAMk=", None, Reply::Accept, true, "See you there", None)
             .await
             .unwrap();
         let sent = calendar.transport.sent.lock().unwrap();
         assert_eq!(
             sent[0].2,
             Some(json!({"comment": "See you there", "sendResponse": true}))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_proposed_time_is_always_sent_to_the_organizer() {
+        let calendar = Calendar::with_transport(Scripted::new(vec![(202, Value::Null)]), "emea");
+        let at = |hour| {
+            format!("2026-12-15T{hour}:00:00Z")
+                .parse::<DateTime<Utc>>()
+                .unwrap()
+        };
+        calendar
+            .respond(
+                "AAMk=",
+                None,
+                Reply::Decline,
+                false,
+                "Later?",
+                Some((at(14), at(15))),
+            )
+            .await
+            .unwrap();
+        let sent = calendar.transport.sent.lock().unwrap();
+        assert_eq!(
+            sent[0].2,
+            Some(json!({
+                "comment": "Later?",
+                "sendResponse": true,
+                "proposedNewTime": {
+                    "start": {"dateTime": "2026-12-15T14:00:00", "timeZone": "UTC"},
+                    "end": {"dateTime": "2026-12-15T15:00:00", "timeZone": "UTC"},
+                },
+            }))
         );
     }
 
@@ -780,7 +823,7 @@ mod tests {
             "emea",
         );
         calendar
-            .respond("mt-id", Some("uid-1"), Reply::Decline, true, "")
+            .respond("mt-id", Some("uid-1"), Reply::Decline, true, "", None)
             .await
             .unwrap();
         let sent = calendar.transport.sent.lock().unwrap();
@@ -796,7 +839,7 @@ mod tests {
         );
         assert!(
             calendar
-                .respond("mt-id", None, Reply::Accept, true, "")
+                .respond("mt-id", None, Reply::Accept, true, "", None)
                 .await
                 .is_err()
         );

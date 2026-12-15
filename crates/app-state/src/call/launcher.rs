@@ -253,6 +253,7 @@ impl CallLauncher {
         reply: chatsvc::Reply,
         send_response: bool,
         comment: &str,
+        proposed: Option<(chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)>,
     ) -> Result<(), String> {
         let session = self
             .ready_engine()
@@ -260,7 +261,7 @@ impl CallLauncher {
             .ok_or_else(|| NOT_READY.to_owned())?
             .session();
         chatsvc::Calendar::new(&session)
-            .respond(event_id, ical_uid, reply, send_response, comment)
+            .respond(event_id, ical_uid, reply, send_response, comment, proposed)
             .await
             .map_err(|error| error.to_string())
     }

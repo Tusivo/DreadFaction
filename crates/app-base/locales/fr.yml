@@ -495,6 +495,10 @@ calendar:
     entire_series: Toute la série
     join_link: Lien de participation
     tracking: Suivi
+    propose_new_time: "Proposer un autre horaire"
+    propose_tentative: "Envoyer comme provisoire"
+    propose_decline: "Envoyer comme refus"
+    propose_invalid: "La fin doit être après le début."
     organizer: Organisateur
     required: Obligatoire
     optional: Facultatif

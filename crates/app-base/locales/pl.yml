@@ -524,6 +524,10 @@ calendar:
     you_responded: "Wybrano odpowiedź „%{reply}”"
     more_people: "i jeszcze %{count}"
     attendees: Uczestnicy
+    propose_new_time: "Zaproponuj nowy termin"
+    propose_tentative: "Wyślij jako wstępne"
+    propose_decline: "Wyślij jako odmowę"
+    propose_invalid: "Koniec musi być po początku."
     organizer: Organizator
     required: Obecność wymagana
     optional: Opcjonalnie

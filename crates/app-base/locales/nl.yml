@@ -495,6 +495,10 @@ calendar:
     entire_series: Hele reeks
     join_link: Deelnamekoppeling
     tracking: Opvolging
+    propose_new_time: "Nieuwe tijd voorstellen"
+    propose_tentative: "Versturen als voorlopig"
+    propose_decline: "Versturen als weigering"
+    propose_invalid: "Het einde moet na het begin liggen."
     organizer: Organisator
     required: Vereist
     optional: Optioneel

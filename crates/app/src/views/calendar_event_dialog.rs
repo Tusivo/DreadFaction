@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use super::new_meeting_dialog::labeled;
 use app_base::format::{WeekdayWidth, Zone, weekday_name};
 use app_ui_kit::layout::{COMFY_RUNWAY_WIDTH, SIDEBAR_WIDTH};
 use app_ui_kit::render::hooks::open_link;
@@ -8,13 +9,16 @@ use chatsvc::{
     CalendarEvent, CalendarSource, DialIn, EventAttendee, Reply, ResponseType, join_info_text,
 };
 use chrono::Datelike;
+use chrono::{DateTime, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::time_field::{TimeField, TimeFieldState};
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -53,6 +57,9 @@ const TRACKING_GROUPS: [ResponseType; 4] = [
     ResponseType::NotResponded,
 ];
 const COPY_JOIN_INFO: &str = "Copy join info";
+const PROPOSAL_DATE: &str = "%a, %b %-d, %Y";
+const PROPOSAL_DATE_WIDTH: f32 = 176.;
+const PROPOSAL_TIME_WIDTH: f32 = 96.;
 
 pub enum EventPeekEvent {
     Close,
@@ -66,6 +73,8 @@ pub struct EventPeek {
     agenda: Option<(String, Vec<Block>)>,
     collapsed: Vec<ResponseType>,
     message: Entity<InputState>,
+    /// The fields for suggesting another time, while they are open.
+    proposal: Option<Proposal>,
     /// The people's addresses last asked for, so a notify that changes none of them asks nothing.
     asked_addresses: Vec<String>,
     _observation: Subscription,
@@ -109,6 +118,7 @@ impl EventPeek {
             agenda: None,
             collapsed: Vec::new(),
             message,
+            proposal: None,
             asked_addresses: Vec::new(),
             _observation: observation,
         };
@@ -279,6 +289,128 @@ impl EventPeek {
         } else {
             String::new()
         }
+    }
+
+    fn can_propose(&self) -> bool {
+        self.can_rsvp() && self.event.source == CalendarSource::Outlook && !self.event.cancelled
+    }
+
+    fn propose_button(&self, cx: &mut Context<Self>) -> Option<Button> {
+        self.can_propose().then(|| {
+            Button::new("calendar-peek-propose")
+                .outline()
+                .label(tr("calendar.peek.propose_new_time"))
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_proposal(window, cx)))
+        })
+    }
+
+    fn toggle_proposal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.proposal.take().is_none() {
+            let start = self.event.start.with_timezone(&Local).naive_local();
+            let end = self.event.end.with_timezone(&Local).naive_local();
+            let date = cx.new(|cx| {
+                let mut picker = DatePickerState::new(window, cx).date_format(PROPOSAL_DATE);
+                picker.set_date(start.date(), window, cx);
+                picker
+            });
+            let mut time_field = |time: NaiveTime, cx: &mut Context<Self>| {
+                cx.new(|cx| {
+                    let mut field = TimeFieldState::new(window, cx);
+                    field.set_time(time, window, cx);
+                    field
+                })
+            };
+            let start = time_field(start.time(), cx);
+            let end = time_field(end.time(), cx);
+            self.proposal = Some(Proposal {
+                date,
+                start,
+                end,
+                invalid: false,
+            });
+        }
+        cx.notify();
+    }
+
+    fn send_proposal(&mut self, reply: Reply, cx: &mut Context<Self>) {
+        let Some(proposal) = self.proposal.as_mut() else {
+            return;
+        };
+        let window = proposed_window(
+            proposal.date.read(cx).date().start(),
+            proposal.start.read(cx).time(),
+            proposal.end.read(cx).time(),
+            &Local,
+        );
+        let Some(window) = window else {
+            proposal.invalid = true;
+            cx.notify();
+            return;
+        };
+        let key = self.event.object_id.clone();
+        let comment = self.message.read(cx).value().to_string();
+        self.state.update(cx, |state, cx| {
+            state.propose_new_time(&key, reply, &comment, window, cx)
+        });
+        self.close(cx);
+    }
+
+    fn proposal_form(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let proposal = self.proposal.as_ref()?;
+        let send = |id: &'static str, label: &str, reply: Reply, cx: &mut Context<Self>| {
+            Button::new(id)
+                .outline()
+                .label(tr(label))
+                .on_click(cx.listener(move |this, _, _, cx| this.send_proposal(reply, cx)))
+        };
+        let form = v_flex()
+            .w_full()
+            .gap(px(ROW_GAP))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .items_end()
+                    .flex_wrap()
+                    .child(div().w(px(PROPOSAL_DATE_WIDTH)).child(labeled(
+                        &tr("calls.meeting.date"),
+                        DatePicker::new(&proposal.date).cleanable(false),
+                    )))
+                    .child(div().w(px(PROPOSAL_TIME_WIDTH)).child(labeled(
+                        &tr("calls.meeting.start"),
+                        TimeField::new(&proposal.start),
+                    )))
+                    .child(div().w(px(PROPOSAL_TIME_WIDTH)).child(labeled(
+                        &tr("calls.meeting.end"),
+                        TimeField::new(&proposal.end),
+                    ))),
+            )
+            .child(Input::new(&self.message))
+            .when(proposal.invalid, |form| {
+                form.child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(theme::red_soft())
+                        .child(tr("calendar.peek.propose_invalid")),
+                )
+            })
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .flex_wrap()
+                    .child(send(
+                        "calendar-peek-propose-tentative",
+                        "calendar.peek.propose_tentative",
+                        Reply::Tentative,
+                        cx,
+                    ))
+                    .child(send(
+                        "calendar-peek-propose-decline",
+                        "calendar.peek.propose_decline",
+                        Reply::Decline,
+                        cx,
+                    )),
+            );
+        Some(form)
     }
 
     fn respond_series_master(&mut self, reply: Reply, cx: &mut Context<Self>) {
@@ -486,7 +618,7 @@ impl EventPeek {
             );
         }
 
-        header.child(
+        let header = header.child(
             h_flex()
                 .w_full()
                 .pt(px(8.))
@@ -495,8 +627,10 @@ impl EventPeek {
                 .items_center()
                 .children(self.join_chat_buttons(cx))
                 .children(self.rsvp_menu(cx))
+                .children(self.propose_button(cx))
                 .children(self.google_action_buttons()),
-        )
+        );
+        header.children(self.proposal_form(cx))
     }
 
     /// "3 of 5 accepted", as Teams shows under the subject.
@@ -748,6 +882,7 @@ impl EventPeek {
             .gap(px(8.))
             .items_center()
             .children(self.rsvp_menu(cx))
+            .children(self.propose_button(cx))
             .child(self.more_button(cx))
             .child(div().flex_1())
             .children(self.google_action_buttons())
@@ -788,7 +923,12 @@ impl EventPeek {
                     .map(|chip| fact_row(IconName::MapPin, chip)),
             )
             .children(self.google_meta_rows(cx));
-        let controls = self.rsvp_message_controls(cx);
+        // The proposal form has the message box while it is open.
+        let controls = match self.proposal {
+            Some(_) => Vec::new(),
+            None => self.rsvp_message_controls(cx),
+        };
+        facts = facts.children(self.proposal_form(cx));
         if !controls.is_empty() {
             facts = facts.child(v_flex().gap(px(ROW_GAP)).children(controls));
         }
@@ -1022,6 +1162,29 @@ impl EventPeek {
             })
             .into_any_element()
     }
+}
+
+struct Proposal {
+    date: Entity<DatePickerState>,
+    start: Entity<TimeFieldState>,
+    end: Entity<TimeFieldState>,
+    invalid: bool,
+}
+
+/// `None` unless a date is picked and the end is after the start.
+fn proposed_window(
+    date: Option<NaiveDate>,
+    start: NaiveTime,
+    end: NaiveTime,
+    zone: &impl TimeZone,
+) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
+    let moment = |time: NaiveTime| {
+        zone.from_local_datetime(&date?.and_time(time))
+            .earliest()
+            .map(|moment| moment.with_timezone(&Utc))
+    };
+    let (start, end) = (moment(start)?, moment(end)?);
+    (end > start).then_some((start, end))
 }
 
 /// A rounded panel on the dialog, as Teams groups the meeting details.
@@ -1414,7 +1577,21 @@ pub fn open_calendar_event(
 mod tests {
     use chatsvc::{AttendeeResponseCounts, CalendarEvent, EventAttendee, ResponseType};
 
-    use super::{accepted_count, attendee_names};
+    use chrono::{FixedOffset, NaiveDate, NaiveTime};
+
+    use super::{accepted_count, attendee_names, proposed_window};
+
+    #[test]
+    fn a_proposed_time_needs_a_date_and_an_end_after_the_start() {
+        let zone = FixedOffset::east_opt(3600).unwrap();
+        let day = NaiveDate::from_ymd_opt(2026, 12, 15);
+        let at = |hour| NaiveTime::from_hms_opt(hour, 0, 0).unwrap();
+        let (start, end) = proposed_window(day, at(10), at(11), &zone).unwrap();
+        assert_eq!(start.to_rfc3339(), "2026-12-15T09:00:00+00:00");
+        assert_eq!(end.to_rfc3339(), "2026-12-15T10:00:00+00:00");
+        assert_eq!(proposed_window(day, at(11), at(10), &zone), None);
+        assert_eq!(proposed_window(None, at(10), at(11), &zone), None);
+    }
 
     fn person(name: &str, response: ResponseType) -> EventAttendee {
         EventAttendee {

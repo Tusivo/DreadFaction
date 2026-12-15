@@ -514,6 +514,10 @@ calendar:
     you_responded: Você respondeu "%{reply}"
     more_people: "e mais %{count}"
     attendees: Participantes
+    propose_new_time: "Propor novo horário"
+    propose_tentative: "Enviar como provisório"
+    propose_decline: "Enviar como recusa"
+    propose_invalid: "O fim precisa ser depois do início."
     organizer: Organizador
     required: Obrigatório
     optional: Opcional

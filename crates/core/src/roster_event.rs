@@ -172,7 +172,7 @@ impl RosterEvent {
                 None => format!("{initiator} removed the group name for this conversation."),
             },
             RosterChange::Removed => format!("{initiator} removed {targets} from the chat."),
-            RosterChange::Invited if self.member_ids.len() == 1 => {
+            RosterChange::Invited if self.member_ids.len() == 1 && targets != "You" => {
                 format!("{targets} was invited to the meeting.")
             }
             RosterChange::Invited => format!("{targets} were invited to the meeting."),

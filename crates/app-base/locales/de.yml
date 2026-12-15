@@ -519,6 +519,10 @@ calendar:
     entire_series: Ganze Serie
     join_link: Beitrittslink
     tracking: Nachverfolgung
+    propose_new_time: "Neue Zeit vorschlagen"
+    propose_tentative: "Mit Vorbehalt senden"
+    propose_decline: "Als Absage senden"
+    propose_invalid: "Das Ende muss nach dem Beginn liegen."
     rsvp: Antworten
     accepted_of: "%{accepted} von %{total} angenommen"
     you_responded: Du hast „%{reply}“ geantwortet

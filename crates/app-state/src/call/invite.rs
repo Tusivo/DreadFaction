@@ -9,6 +9,8 @@ use crate::app_state::AppState;
 use crate::runtime;
 
 const HOSTS: [&str; 2] = ["teams.microsoft.com", "teams.cloud.microsoft"];
+/// Teams names these `privateMeetingCreated` and `privateMeetingUpdated`.
+const INVITE_SUBTYPE_PREFIX: &str = "privateMeeting";
 const NOT_FOUND_NOTICE: &str =
     "This meeting is not in your calendar. It may have been cancelled or removed.";
 const NOT_LOADED_NOTICE: &str = "The meeting could not be loaded. Try again in a moment.";
@@ -16,32 +18,39 @@ const NOT_LOADED_NOTICE: &str = "The meeting could not be loaded. Try again in a
 /// What an invite says about the meeting it is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeetingInvite {
-    event_id: String,
+    event_id: Option<String>,
     thread_id: Option<String>,
     start: DateTime<Utc>,
     end: DateTime<Utc>,
 }
 
 impl MeetingInvite {
-    /// `None` unless `link` points at a meeting's details and the invite says when it is.
+    /// `None` unless the entry is a meeting invite or its link points at a meeting's details,
+    /// and it says when the meeting is and which one.
     pub fn from_activity(
+        subtype: &str,
         link: Option<&str>,
         thread_id: &str,
         range: Option<(DateTime<Utc>, DateTime<Utc>)>,
     ) -> Option<MeetingInvite> {
-        let url = Url::parse(link?).ok()?;
-        if !HOSTS.contains(&url.host_str()?) || url.path() != "/l/meeting/details" {
+        let details = link.and_then(details_link);
+        if details.is_none() && !subtype.starts_with(INVITE_SUBTYPE_PREFIX) {
             return None;
         }
-        let event_id = url
-            .query_pairs()
-            .find(|(key, _)| key == "eventId")
-            .map(|(_, value)| value.into_owned())
-            .filter(|value| !value.is_empty())?;
+        let event_id = details.and_then(|url| {
+            url.query_pairs()
+                .find(|(key, _)| key.eq_ignore_ascii_case("eventId"))
+                .map(|(_, value)| value.into_owned())
+                .filter(|value| !value.is_empty())
+        });
+        let thread_id = Some(thread_id.to_owned()).filter(|id| !id.is_empty());
+        if event_id.is_none() && thread_id.is_none() {
+            return None;
+        }
         let (start, end) = range?;
         Some(MeetingInvite {
             event_id,
-            thread_id: Some(thread_id.to_owned()).filter(|id| !id.is_empty()),
+            thread_id,
             start,
             end,
         })
@@ -55,10 +64,14 @@ impl MeetingInvite {
         )
     }
 
+    fn has_id(&self, event: &CalendarEvent) -> bool {
+        self.event_id.as_deref() == Some(event.object_id.as_str())
+    }
+
     /// The event with the invite's ID. A series invite may carry another ID than its
     /// occurrences, so the meeting chat decides then, preferring the invite's own start.
     fn find(&self, events: &[CalendarEvent]) -> Option<CalendarEvent> {
-        if let Some(event) = events.iter().find(|event| event.object_id == self.event_id) {
+        if let Some(event) = events.iter().find(|event| self.has_id(event)) {
             return Some(event.clone());
         }
         let thread_id = self.thread_id.as_deref()?;
@@ -79,6 +92,13 @@ impl MeetingInvite {
     }
 }
 
+fn details_link(link: &str) -> Option<Url> {
+    let url = Url::parse(link).ok()?;
+    let path = url.path().trim_end_matches('/');
+    (HOSTS.contains(&url.host_str()?) && path.eq_ignore_ascii_case("/l/meeting/details"))
+        .then_some(url)
+}
+
 impl AppState {
     pub fn open_meeting_invite(&mut self, invite: MeetingInvite, cx: &mut Context<Self>) {
         self.invite_request += 1;
@@ -90,10 +110,7 @@ impl AppState {
             .cloned()
             .collect();
         // Only an exact ID is sure without asking: the chat alone may name another occurrence.
-        if let Some(event) = loaded
-            .iter()
-            .find(|event| event.object_id == invite.event_id)
-        {
+        if let Some(event) = loaded.iter().find(|event| invite.has_id(event)) {
             self.show_invited_event(event.clone(), cx);
             return;
         }
@@ -145,7 +162,7 @@ mod tests {
     }
 
     fn invite(link: &str) -> Option<MeetingInvite> {
-        MeetingInvite::from_activity(Some(link), THREAD, Some((at(14), at(14))))
+        MeetingInvite::from_activity("other", Some(link), THREAD, Some((at(14), at(14))))
     }
 
     fn event(id: &str, day: u32, join_url: &str) -> CalendarEvent {
@@ -162,10 +179,19 @@ mod tests {
         let found =
             invite("https://teams.microsoft.com/l/meeting/details?eventId=AAMk%2Bx%3D&orderBy=1")
                 .unwrap();
-        assert_eq!(found.event_id, "AAMk+x=");
+        assert_eq!(found.event_id.as_deref(), Some("AAMk+x="));
+        assert!(invite("https://teams.microsoft.com/l/meeting/details/?eventId=a").is_some());
+        // An invite whose link is not understood still finds its meeting by the chat.
+        let by_chat = MeetingInvite::from_activity(
+            "privateMeetingUpdated",
+            None,
+            THREAD,
+            Some((at(14), at(14))),
+        )
+        .unwrap();
+        assert_eq!(by_chat.event_id, None);
         for link in [
             "https://teams.microsoft.com/l/entity/x?eventId=a",
-            "https://teams.microsoft.com/l/meeting/details?orderBy=1",
             "https://example.com/l/meeting/details?eventId=a",
         ] {
             assert_eq!(invite(link), None, "{link}");
