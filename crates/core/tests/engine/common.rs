@@ -118,6 +118,7 @@ pub(crate) struct Fake {
     pub(crate) read_states: Mutex<Vec<(String, chatsvc::ReadHorizon)>>,
     pub(crate) notes_placeholder: Mutex<bool>,
     pub(crate) chats_fail: Mutex<bool>,
+    pub(crate) hidden_missing: Mutex<bool>,
     pub(crate) muted_fails: Mutex<bool>,
     pub(crate) link_pages: Mutex<Vec<chatsvc::MessageLinks>>,
     pub(crate) link_page_calls: Mutex<Vec<String>>,
@@ -680,6 +681,9 @@ impl Remote for Handle {
     async fn set_chat_hidden_at(&self, chat_id: &str, hidden_at_ms: Option<i64>) -> Result<()> {
         let hidden = hidden_at_ms.map_or("none".to_owned(), |_| "now".to_owned());
         self.record(format!("hidden at {chat_id} {hidden}"));
+        if *self.hidden_missing.lock().unwrap() {
+            return Err(teams_core::Error::ConversationNotFound);
+        }
         Ok(())
     }
 

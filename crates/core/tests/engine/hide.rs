@@ -79,6 +79,17 @@ async fn a_chat_hidden_in_the_app_stays_hidden_until_a_newer_message_arrives() {
     assert_eq!(engine.sidebar().unwrap().chats.len(), 1);
 }
 #[tokio::test]
+async fn a_chat_the_message_service_does_not_have_is_hidden_here() {
+    let fake = Arc::new(Fake::default());
+    let engine = chat_engine(&fake, small_pages()).await;
+    *fake.hidden_missing.lock().unwrap() = true;
+    engine.hide_chat(CHAT).await.unwrap();
+    engine.refresh_sidebar_full().await.unwrap();
+    assert!(engine.sidebar().unwrap().chats.is_empty());
+    engine.unhide_chat(CHAT).await.unwrap();
+    assert_eq!(engine.sidebar().unwrap().chats.len(), 1);
+}
+#[tokio::test]
 async fn undo_after_chatsvc_reported_the_hide_keeps_the_chat_visible() {
     let fake = Arc::new(Fake::default());
     let engine = chat_engine(&fake, small_pages()).await;

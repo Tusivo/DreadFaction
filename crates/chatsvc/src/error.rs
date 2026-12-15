@@ -19,6 +19,9 @@ pub enum Error {
     /// HTTP 403, error code 209, sub-code `AclCheckFailed`: this account is not on the thread roster.
     #[error("no access to this chat")]
     AccessDenied,
+    /// The message service has no conversation with this ID.
+    #[error("the message service does not have this chat")]
+    ConversationNotFound,
     #[error("invalid event payload: {0}")]
     Decode(String),
 }

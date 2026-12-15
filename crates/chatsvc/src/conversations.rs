@@ -183,6 +183,9 @@ impl<T: MessageTransport> Conversations<T> {
             .transport
             .send(Request::with_body(Method::Put, url, json!({ name: value })))
             .await?;
+        if answer.status == 404 {
+            return Err(Error::ConversationNotFound);
+        }
         ensure_success(&answer)
     }
 

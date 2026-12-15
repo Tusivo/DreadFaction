@@ -573,6 +573,8 @@ async fn realtime_loop(
     live_retry: Arc<Notify>,
     live_refused: Arc<AtomicBool>,
 ) {
+    // Whether messages may have been missed since the last sync.
+    let mut missed = false;
     loop {
         let _ = events.send(BackendEvent::Live(LiveState::Connecting));
         let config = RealtimeConfig {
@@ -583,7 +585,7 @@ async fn realtime_loop(
         match Realtime::start_with(&session, config).await {
             Ok(mut realtime) => {
                 // Signed in again: sync now, so the app shows itself online without waiting.
-                if live_refused.swap(false, Ordering::SeqCst) {
+                if live_refused.swap(false, Ordering::SeqCst) | std::mem::take(&mut missed) {
                     let _ = nudge.send(());
                 }
                 loop {
@@ -636,6 +638,16 @@ async fn realtime_loop(
                                 ));
                             }
                             let _ = events.send(BackendEvent::Live(live_state_for(status.kind)));
+                            if status.kind != StatusKind::Connected {
+                                missed = true;
+                            }
+                            // Lost messages may get no reconnect, so they are synced for at once.
+                            if status.kind == StatusKind::MessageLoss
+                                || (status.kind == StatusKind::Connected
+                                    && std::mem::take(&mut missed))
+                            {
+                                let _ = nudge.send(());
+                            }
                             if let Some(signal) = link_signal_for(status.kind) {
                                 let _ = link.send(signal);
                             }
@@ -661,6 +673,7 @@ async fn realtime_loop(
                 }
                 let _ = events.send(BackendEvent::Live(LiveState::Reconnecting));
                 let _ = link.send(LinkSignal::Disconnected);
+                missed = true;
             }
             Err(error) => {
                 crate::diagnostics::record(format!("live: start failed: {error}"));

@@ -618,8 +618,7 @@ impl<R: Remote> SyncEngine<R> {
             let _ = self.events.send(crate::events::CoreEvent::SidebarChanged);
             return Ok(());
         }
-        self.remote
-            .set_chat_hidden_at(chat_id, Some(Utc::now().timestamp_millis()))
+        self.set_listed_chat_hidden_at(chat_id, Some(Utc::now().timestamp_millis()))
             .await?;
         let hidden_after = self
             .store
@@ -632,13 +631,26 @@ impl<R: Remote> SyncEngine<R> {
         Ok(())
     }
 
+    /// The chat list can name a chat the message service does not have. It can still be hidden
+    /// here, so that answer is not a failure.
+    async fn set_listed_chat_hidden_at(
+        &self,
+        chat_id: &str,
+        hidden_at_ms: Option<i64>,
+    ) -> Result<()> {
+        match self.remote.set_chat_hidden_at(chat_id, hidden_at_ms).await {
+            Err(Error::ConversationNotFound) => Ok(()),
+            answer => answer,
+        }
+    }
+
     pub async fn unhide_chat(&self, chat_id: &str) -> Result<()> {
         if is_notes_chat(chat_id) {
             self.remote.set_chat_hidden_at(chat_id, None).await?;
             self.refresh_sidebar_full().await?;
             return Ok(());
         }
-        self.remote.set_chat_hidden_at(chat_id, None).await?;
+        self.set_listed_chat_hidden_at(chat_id, None).await?;
         let now = Utc::now();
         self.with_locally_hidden(|locally| locally.unhide(chat_id, now))?;
         self.refresh_sidebar_full().await?;

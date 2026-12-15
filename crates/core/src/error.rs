@@ -12,6 +12,8 @@ pub enum Error {
     Folders(String),
     #[error("unknown conversation {0}")]
     UnknownConversation(String),
+    #[error("the message service does not have this chat")]
+    ConversationNotFound,
     #[error("GIFs are disabled by the organization")]
     GifsDisabled,
     #[error("{0} is not supported yet")]
@@ -30,6 +32,7 @@ impl From<chatsvc::Error> for Error {
         match error {
             chatsvc::Error::Session(inner) => Error::Graph(graph::Error::Session(inner)),
             chatsvc::Error::GifsDisabled => Error::GifsDisabled,
+            chatsvc::Error::ConversationNotFound => Error::ConversationNotFound,
             chatsvc::Error::AccessDenied => Error::Graph(graph::Error::NotAMember),
             other => Error::Folders(other.to_string()),
         }
