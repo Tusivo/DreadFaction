@@ -31,19 +31,21 @@ std::unique_ptr<DesktopCapturer> new_desktop_capturer(
   webrtc_options.set_allow_sck_system_picker(options.allow_sck_system_picker);
 #endif /* defined(WEBRTC_MAC) && !defined(WEBRTC_IOS) */
 #ifdef _WIN64
+  // capture_method: 0 Windows Graphics Capture, 1 DirectX, 2 GDI.
+  const bool use_wgc = options.capture_method == 0;
   switch (options.source_type) {
     case SourceType::Screen:
-      webrtc_options.set_allow_wgc_screen_capturer(true);
+      webrtc_options.set_allow_wgc_screen_capturer(use_wgc);
       break;
     case SourceType::Window:
-      webrtc_options.set_allow_wgc_window_capturer(true);
+      webrtc_options.set_allow_wgc_window_capturer(use_wgc);
       // https://github.com/webrtc-sdk/webrtc/blob/m137_release/modules/desktop_capture/desktop_capture_options.h#L133-L142
       webrtc_options.set_enumerate_current_process_windows(false);
       break;
     default:
       break;
   }
-  webrtc_options.set_allow_directx_capturer(true);
+  webrtc_options.set_allow_directx_capturer(options.capture_method < 2);
 #endif /* _WIN64 */
 #ifdef WEBRTC_USE_PIPEWIRE
   webrtc_options.set_allow_pipewire(true);

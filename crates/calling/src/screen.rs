@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use libwebrtc::desktop_capturer::{
     CaptureError, CaptureSource, DesktopCaptureSourceType, DesktopCapturer, DesktopCapturerOptions,
-    PortalPickerEvent,
+    PortalPickerEvent, WindowsCaptureMethod,
 };
 use libwebrtc::native::yuv_helper::{argb_scale, argb_to_i420};
 use libwebrtc::video_frame::I420Buffer;
@@ -47,9 +47,85 @@ impl ShareSource {
 }
 
 fn capturer(kind: ShareKind) -> Option<DesktopCapturer> {
+    capturer_with(kind, WindowsCaptureMethod::GraphicsCapture)
+}
+
+fn capturer_with(kind: ShareKind, method: WindowsCaptureMethod) -> Option<DesktopCapturer> {
     let mut options = DesktopCapturerOptions::new(kind.source_type());
     options.set_include_cursor(true);
+    options.set_windows_capture_method(method);
     DesktopCapturer::new(options)
+}
+
+/// The ways to capture one kind of source, in the order to try them. Some PCs
+/// return only black from the first one. Only Windows has more than one.
+fn capture_methods(kind: ShareKind) -> Vec<WindowsCaptureMethod> {
+    if !cfg!(windows) {
+        return vec![WindowsCaptureMethod::GraphicsCapture];
+    }
+    match kind {
+        ShareKind::Screen => vec![
+            WindowsCaptureMethod::GraphicsCapture,
+            WindowsCaptureMethod::DirectX,
+            WindowsCaptureMethod::Gdi,
+        ],
+        // DirectX duplication only captures screens; a window goes to GDI.
+        ShareKind::Window => vec![
+            WindowsCaptureMethod::GraphicsCapture,
+            WindowsCaptureMethod::Gdi,
+        ],
+    }
+}
+
+/// True when every sampled pixel is black. Windows hands over zeroed pictures
+/// when a capture method is blocked, and a real screen always has some light.
+fn looks_black(bytes: &[u8], width: u32, height: u32, stride: u32) -> bool {
+    const GRID: u32 = 24;
+    if !buffer_covers(bytes, width, height, stride) {
+        return false;
+    }
+    (0..GRID).all(|row| {
+        (0..GRID).all(|column| {
+            let y = (row * (height - 1) / (GRID - 1)) as usize;
+            let x = (column * (width - 1) / (GRID - 1)) as usize;
+            let at = y * stride as usize + x * 4;
+            bytes[at].max(bytes[at + 1]).max(bytes[at + 2]) <= 2
+        })
+    })
+}
+
+/// Counts black pictures in a row, so the capture can change method.
+#[derive(Default)]
+struct BlackWatch {
+    run: Mutex<(u32, Option<Instant>)>,
+}
+
+const BLACK_FRAMES_BEFORE_SWITCH: u32 = 5;
+const BLACK_TIME_BEFORE_SWITCH: Duration = Duration::from_secs(2);
+
+impl BlackWatch {
+    fn note(&self, black: bool) {
+        if let Ok(mut run) = self.run.lock() {
+            *run = if black {
+                (run.0 + 1, run.1.or_else(|| Some(Instant::now())))
+            } else {
+                (0, None)
+            };
+        }
+    }
+
+    fn reset(&self) {
+        self.note(false);
+    }
+
+    fn is_stuck(&self) -> bool {
+        self.run.lock().is_ok_and(|run| {
+            run.0 >= BLACK_FRAMES_BEFORE_SWITCH
+                && run
+                    .1
+                    .is_some_and(|since| since.elapsed() >= BLACK_TIME_BEFORE_SWITCH)
+        })
+    }
 }
 
 #[cfg(windows)]
@@ -84,7 +160,14 @@ fn shell_overlays_are_excluded_but_activatable_palettes_remain() {
 }
 
 fn sources_of(kind: ShareKind) -> Vec<(ShareSource, CaptureSource)> {
-    let Some(capturer) = capturer(kind) else {
+    sources_with(kind, WindowsCaptureMethod::GraphicsCapture)
+}
+
+fn sources_with(
+    kind: ShareKind,
+    method: WindowsCaptureMethod,
+) -> Vec<(ShareSource, CaptureSource)> {
+    let Some(capturer) = capturer_with(kind, method) else {
         return Vec::new();
     };
     capturer
@@ -314,7 +397,7 @@ fn i420_from_bgra(bytes: &[u8], width: u32, height: u32, stride: u32) -> I420Buf
 pub fn start_screen_capture(
     wanted: ShareSource,
     fps: Arc<AtomicU32>,
-    mut deliver: impl FnMut(I420Buffer) + Send + 'static,
+    deliver: impl FnMut(I420Buffer) + Send + 'static,
     ended: impl FnOnce(Option<String>) + Send + 'static,
 ) -> Result<Capture> {
     if current_share_picker() == SharePicker::Portal {
@@ -339,38 +422,18 @@ pub fn start_screen_capture(
         );
     }
     Capture::spawn_thread("screen-capture", move |stop| {
-        let Some(source) = sources_of(wanted.kind)
-            .into_iter()
-            .find(|(source, _)| source.id == wanted.id)
-            .map(|(_, raw)| raw)
-        else {
-            return ended(Some("the shared source is gone".to_owned()));
-        };
-        let Some(mut capturer) = capturer(wanted.kind) else {
-            return ended(Some("screen capture is not available".to_owned()));
-        };
+        let deliver = Arc::new(Mutex::new(deliver));
         let gone_since: Arc<Mutex<Option<Instant>>> = Arc::default();
-        let gone_mark = gone_since.clone();
-        capturer.start_capture(Some(source), move |result| {
-            let frame = match result {
-                Ok(frame) => frame,
-                Err(error) => {
-                    if matches!(error, CaptureError::Permanent | CaptureError::SourceGone)
-                        && let Ok(mut since) = gone_mark.lock()
-                    {
-                        since.get_or_insert_with(Instant::now);
-                    }
-                    return;
-                }
-            };
-            if let Ok(mut since) = gone_mark.lock() {
-                *since = None;
-            }
-            let (width, height) = (frame.width() as u32 & !1, frame.height() as u32 & !1);
-            if let Some(picture) = share_frame(frame.data(), width, height, frame.stride()) {
-                deliver(picture);
-            }
-        });
+        let black = Arc::new(BlackWatch::default());
+        let methods = capture_methods(wanted.kind);
+        let mut method_index = 0;
+        let open = |method: WindowsCaptureMethod| {
+            open_share_capturer(&wanted, method, &deliver, &gone_since, &black)
+        };
+        let mut capturer = match open(methods[0]) {
+            Ok(capturer) => capturer,
+            Err(reason) => return ended(Some(reason)),
+        };
         let sleeper = HighResSleep::new();
         while !stop.load(Ordering::SeqCst) {
             let started = Instant::now();
@@ -380,6 +443,24 @@ pub fn start_screen_capture(
             if gone {
                 return ended(Some("the shared source is gone".to_owned()));
             }
+            if black.is_stuck() {
+                log::warn!(
+                    "screen share: {:?} capture returns only black pictures",
+                    methods[method_index]
+                );
+                method_index += 1;
+                let Some(&method) = methods.get(method_index) else {
+                    return ended(Some(BLACK_CAPTURE_NOTICE.to_owned()));
+                };
+                black.reset();
+                match open(method) {
+                    Ok(next) => {
+                        log::info!("screen share: trying {method:?} capture");
+                        capturer = next;
+                    }
+                    Err(reason) => log::warn!("screen share: {method:?} capture failed: {reason}"),
+                }
+            }
             pump_messages();
             capturer.capture_frame();
             let period = Duration::from_secs(1) / fps.load(Ordering::Relaxed).max(1);
@@ -387,6 +468,50 @@ pub fn start_screen_capture(
         }
     })
     .map_err(|error| Error::Webrtc(format!("screen thread: {error}")))
+}
+
+/// What the viewer is told when no way of capturing gives a picture.
+const BLACK_CAPTURE_NOTICE: &str = "Windows returned only black pictures of this screen. A security policy on this PC may block screen capture.";
+
+fn open_share_capturer(
+    wanted: &ShareSource,
+    method: WindowsCaptureMethod,
+    deliver: &Arc<Mutex<impl FnMut(I420Buffer) + Send + 'static>>,
+    gone_since: &Arc<Mutex<Option<Instant>>>,
+    black: &Arc<BlackWatch>,
+) -> std::result::Result<DesktopCapturer, String> {
+    let source = sources_with(wanted.kind, method)
+        .into_iter()
+        .find(|(source, _)| source.id == wanted.id)
+        .map(|(_, raw)| raw)
+        .ok_or_else(|| "the shared source is gone".to_owned())?;
+    let mut capturer = capturer_with(wanted.kind, method)
+        .ok_or_else(|| "screen capture is not available".to_owned())?;
+    let (deliver, gone_mark, black) = (deliver.clone(), gone_since.clone(), black.clone());
+    capturer.start_capture(Some(source), move |result| {
+        let frame = match result {
+            Ok(frame) => frame,
+            Err(error) => {
+                if matches!(error, CaptureError::Permanent | CaptureError::SourceGone)
+                    && let Ok(mut since) = gone_mark.lock()
+                {
+                    since.get_or_insert_with(Instant::now);
+                }
+                return;
+            }
+        };
+        if let Ok(mut since) = gone_mark.lock() {
+            *since = None;
+        }
+        let (width, height) = (frame.width() as u32 & !1, frame.height() as u32 & !1);
+        black.note(looks_black(frame.data(), width, height, frame.stride()));
+        if let Some(picture) = share_frame(frame.data(), width, height, frame.stride())
+            && let Ok(mut deliver) = deliver.lock()
+        {
+            deliver(picture);
+        }
+    });
+    Ok(capturer)
 }
 
 fn take_once<F>(slot: &Mutex<Option<F>>) -> Option<F> {
@@ -667,6 +792,30 @@ pub(crate) fn start_portal_capture(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_zeroed_picture_looks_black_but_any_light_does_not() {
+        let mut bytes = vec![0u8; 64 * 64 * 4];
+        assert!(super::looks_black(&bytes, 64, 64, 64 * 4));
+        for pixel in bytes.chunks_exact_mut(4) {
+            pixel[3] = 255;
+        }
+        assert!(super::looks_black(&bytes, 64, 64, 64 * 4));
+        bytes[(63 * 64 + 63) * 4 + 1] = 40;
+        assert!(!super::looks_black(&bytes, 64, 64, 64 * 4));
+        assert!(!super::looks_black(&bytes[..16], 64, 64, 64 * 4));
+    }
+
+    #[test]
+    fn only_a_long_black_run_changes_the_method() {
+        let watch = super::BlackWatch::default();
+        for _ in 0..super::BLACK_FRAMES_BEFORE_SWITCH {
+            watch.note(true);
+        }
+        assert!(!watch.is_stuck());
+        watch.note(false);
+        assert!(!watch.is_stuck());
+    }
+
     use super::*;
 
     #[test]

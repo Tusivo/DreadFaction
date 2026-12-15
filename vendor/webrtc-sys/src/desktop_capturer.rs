@@ -38,6 +38,8 @@ pub mod ffi {
         source_type: SourceType,
         include_cursor: bool,
         allow_sck_system_picker: bool,
+        /// Windows only: 0 Windows Graphics Capture, 1 DirectX duplication, 2 GDI.
+        capture_method: u8,
     }
 
     enum CaptureResult {

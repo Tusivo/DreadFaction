@@ -53,6 +53,17 @@ pub enum DesktopCaptureSourceType {
     Generic,
 }
 
+/// How Windows captures a screen or window. Some PCs return black from one of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowsCaptureMethod {
+    /// Windows Graphics Capture, the modern default.
+    GraphicsCapture = 0,
+    /// DirectX desktop duplication (screens only; windows fall back to GDI).
+    DirectX = 1,
+    /// Plain GDI copying, the oldest and most widely working one.
+    Gdi = 2,
+}
+
 impl DesktopCapturerOptions {
     /// Creates a new `DesktopCapturerOptions` with default values.
     ///
@@ -77,6 +88,11 @@ impl DesktopCapturerOptions {
     /// Sets whether to include the cursor in captured frames.
     pub fn set_include_cursor(&mut self, include: bool) {
         self.sys_handle = self.sys_handle.with_cursor(include);
+    }
+
+    /// Chooses how Windows captures the picture. Other systems ignore it.
+    pub fn set_windows_capture_method(&mut self, method: WindowsCaptureMethod) {
+        self.sys_handle = self.sys_handle.with_capture_method(method as u8);
     }
 
     /// Sets whether to allow the ScreenCaptureKit system picker on macOS.
