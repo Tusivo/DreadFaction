@@ -135,7 +135,7 @@ fn flat_button(
         theme::text_soft()
     };
     let hover_fill = if mention {
-        theme::bubble_own()
+        theme::reaction_on_own()
     } else {
         theme::border_strong()
     };
@@ -191,7 +191,7 @@ fn side_chip(label: String, mention: bool) -> Div {
         .items_center()
         .rounded(px(10.))
         .bg(if mention {
-            theme::bubble_own()
+            theme::reaction_on_own()
         } else {
             theme::border_strong()
         })
