@@ -18,6 +18,7 @@ use super::sidebar::SIDEBAR_SCROLL_DIVIDER;
 use super::widgets::{Corner, corner_badge, dot, icon, symbol};
 use crate::activity::{ActivityCenter, Entry, Filter, Kind};
 use crate::app_state::{AppEvent, AppState, chat_title};
+use crate::call::MeetingInvite;
 use crate::chat_filter::{FEWER_FILTERS, MORE_FILTERS};
 use crate::data::is_one_on_one;
 use crate::emoticons::emoji_presentation;
@@ -47,6 +48,8 @@ pub enum ActivityPanelEvent {
         conversation_id: String,
         message_id: String,
         link: Option<String>,
+        /// Set for a meeting invite, which opens the meeting instead of a chat.
+        invite: Option<MeetingInvite>,
     },
 }
 
@@ -129,6 +132,11 @@ impl ActivityPanel {
             conversation_id: entry.conversation_id.clone(),
             message_id: stored_reply.unwrap_or_else(|| entry.message_id.clone()),
             link: entry.link.clone(),
+            invite: MeetingInvite::from_activity(
+                entry.link.as_deref(),
+                &entry.conversation_id,
+                entry.event_range,
+            ),
         };
         self.activity
             .update(cx, |activity, cx| activity.mark_read(id, cx));

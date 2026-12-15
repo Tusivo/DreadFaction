@@ -332,8 +332,13 @@ impl AppShell {
                         conversation_id,
                         message_id,
                         link,
+                        invite,
                     } => {
-                        if !this.open_message(conversation_id, message_id, cx)
+                        if let Some(invite) = invite {
+                            this.state.update(cx, |state, cx| {
+                                state.open_meeting_invite(invite.clone(), cx)
+                            });
+                        } else if !this.open_message(conversation_id, message_id, cx)
                             && let Some(link) = link
                         {
                             app_base::open_link::open_url(cx, link);

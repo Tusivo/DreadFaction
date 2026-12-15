@@ -173,6 +173,7 @@ impl EventPeek {
             .events
             .iter()
             .chain(app.calendar_events.iter())
+            .chain(app.invite_event.iter())
             .filter(|event| event.object_id == key)
             .cloned()
             .reduce(|best, candidate| {

@@ -211,6 +211,9 @@ pub struct AppState {
     pub call_history: Vec<teams_core::CallLogEntry>,
     pub calendar_events: Vec<chatsvc::CalendarEvent>,
     pub calendar_event_peek_request: Option<chatsvc::CalendarEvent>,
+    /// The meeting last opened from an invite, which the calendar's lists may not hold.
+    pub invite_event: Option<chatsvc::CalendarEvent>,
+    pub(crate) invite_request: u64,
     pub calendar_nudge: Option<tokio::sync::mpsc::UnboundedSender<()>>,
     pub calls_list: crate::call::CallsList,
     pub speed_dial: Vec<crate::call::SpeedDialEntry>,
@@ -415,6 +418,8 @@ impl AppState {
             call_history: Vec::new(),
             calendar_events: Vec::new(),
             calendar_event_peek_request: None,
+            invite_event: None,
+            invite_request: 0,
             calendar_nudge: None,
             calls_list: crate::call::CallsList::default(),
             speed_dial,

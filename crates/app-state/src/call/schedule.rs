@@ -206,6 +206,7 @@ impl AppState {
             .calendar_events
             .iter_mut()
             .chain(self.calendar_week.events.iter_mut())
+            .chain(self.invite_event.iter_mut())
             .filter(|event| event.object_id == event_id)
         {
             event.response = response;
@@ -233,6 +234,12 @@ impl AppState {
             if removed.is_none() {
                 removed = Some(event);
             }
+        }
+        if let Some(event) = self
+            .invite_event
+            .take_if(|event| event.object_id == event_id)
+        {
+            removed.get_or_insert(event);
         }
         self.calls_list.invalidate();
         self.save_calendar_cache();
@@ -273,6 +280,7 @@ impl AppState {
             .calendar_events
             .iter()
             .chain(&self.calendar_week.events)
+            .chain(&self.invite_event)
             .find(|event| event.object_id == event_key)
             .cloned()
         else {
@@ -333,6 +341,7 @@ impl AppState {
             .events
             .iter_mut()
             .chain(self.calendar_events.iter_mut())
+            .chain(self.invite_event.iter_mut())
         {
             if event.object_id == event_key {
                 chatsvc::apply_event_details(event, details);
@@ -347,6 +356,7 @@ impl AppState {
             .calendar_events
             .iter()
             .chain(&self.calendar_week.events)
+            .chain(&self.invite_event)
             .find(|event| event.object_id == event_key)
             .cloned()
         else {
@@ -472,6 +482,7 @@ impl AppState {
             .calendar_events
             .iter()
             .chain(&self.calendar_week.events)
+            .chain(&self.invite_event)
             .find(|event| event.object_id == event_key)
         else {
             return;
