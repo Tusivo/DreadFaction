@@ -373,11 +373,14 @@ impl CallWindows {
         let controller = cx.entity();
         let app = self.app.clone();
         let mut options = crate::views::title_bar::window_options();
-        options.window_bounds = Some(WindowBounds::Windowed(Bounds::centered(
-            None,
+        let store = self.app.read(cx).store.clone();
+        crate::window_placement::apply_call_window_placement(
+            &mut options,
+            &store,
             size(px(CALL_WINDOW_SIZE.0), px(CALL_WINDOW_SIZE.1)),
+            size(px(CALL_WINDOW_MIN_SIZE.0), px(CALL_WINDOW_MIN_SIZE.1)),
             cx,
-        )));
+        );
         options.window_min_size =
             Some(size(px(CALL_WINDOW_MIN_SIZE.0), px(CALL_WINDOW_MIN_SIZE.1)));
         if let Some(titlebar) = options.titlebar.as_mut() {
@@ -386,7 +389,10 @@ impl CallWindows {
         // open_window draws right away, and the view reads the app entity while rendering.
         cx.defer(move |cx| {
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| CallWindowView::new(app, window, cx))
+                cx.new(|cx| {
+                    crate::window_placement::track_call_window(store, window, cx);
+                    CallWindowView::new(app, window, cx)
+                })
             });
             let stage = opened.ok().map(|(handle, _)| handle);
             let native = stage.and_then(|stage| {

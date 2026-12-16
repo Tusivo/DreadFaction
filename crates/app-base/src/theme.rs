@@ -416,6 +416,15 @@ pub fn calendar_color(index: usize) -> Hsla {
     }
 }
 
+/// The color behind someone's initials: one theme color, or a color of their own.
+pub fn initials_color(index: usize) -> Hsla {
+    if palette().varied_initials {
+        avatar_color(index)
+    } else {
+        color(palette().initials)
+    }
+}
+
 pub fn avatar_palette_len() -> usize {
     palette().avatar_palette.len()
 }

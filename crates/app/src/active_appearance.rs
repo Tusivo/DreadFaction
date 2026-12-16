@@ -56,28 +56,11 @@ pub fn show_app_icon_on_desktop(cx: &App) {
     );
 }
 
-/// Changes the theme while the app runs: every window is drawn again with the new colors.
-pub fn set_theme(
-    scheme: appearance::Scheme,
-    accent: appearance::Accent,
-    soft: bool,
-    preset: appearance::Preset,
-    store: &Store,
-    cx: &mut App,
-) -> bool {
-    let current = current(cx);
-    if (current.scheme, current.accent, current.soft, current.preset)
-        == (scheme, accent, soft, preset)
-    {
+/// Changes the look while the app runs: every window is drawn again with the new colors.
+pub fn set_look(settings: AppearanceSettings, store: &Store, cx: &mut App) -> bool {
+    if current(cx) == settings {
         return false;
     }
-    let settings = AppearanceSettings {
-        scheme,
-        accent,
-        soft,
-        preset,
-        ..current
-    };
     store_settings(settings, store, cx);
     app_base::theme::set_active(app_base::theme::build_for(&settings));
     crate::theme::apply(cx);

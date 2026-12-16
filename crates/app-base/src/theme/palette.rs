@@ -16,6 +16,10 @@ pub struct Palette {
     pub sidebar: u32,
     pub sidebar_hover: u32,
     pub sidebar_selected: u32,
+    /// The one color behind initials when they are not varied.
+    pub initials: u32,
+    pub varied_initials: bool,
+    pub square_bubbles: bool,
     pub row_hover: u32,
     pub popup: u32,
     pub popup_hover: u32,
@@ -75,6 +79,9 @@ pub const AMOLED: Palette = Palette {
     sidebar: 0x111114,
     sidebar_hover: 0x1b1b1f,
     sidebar_selected: 0x202026,
+    initials: 0x2a3650,
+    varied_initials: false,
+    square_bubbles: false,
     row_hover: 0x0e0e10,
     popup: 0x111113,
     popup_hover: 0x1e1e22,
@@ -134,6 +141,9 @@ pub const LIGHT: Palette = Palette {
     sidebar: 0xeeeef2,
     sidebar_hover: 0xe3e3e9,
     sidebar_selected: 0xffffff,
+    initials: 0xc9d6f2,
+    varied_initials: false,
+    square_bubbles: false,
     row_hover: 0xf0f0f3,
     popup: 0xffffff,
     popup_hover: 0xededf1,
@@ -201,11 +211,27 @@ pub fn build(scheme: Scheme, accent: Accent, soft: bool) -> Palette {
 }
 
 pub fn build_for(settings: &AppearanceSettings) -> Palette {
-    if settings.preset == Preset::Standard {
-        return build(settings.scheme, settings.accent, settings.soft);
+    let mut palette = if settings.preset == Preset::Standard {
+        build(settings.scheme, settings.accent, settings.soft)
+    } else {
+        let light = settings.scheme == Scheme::Light && settings.preset.has_light();
+        preset_palette(settings.preset, light)
+    };
+    palette.initials = initials_color(&palette);
+    palette.varied_initials = settings.varied_initials;
+    palette.square_bubbles = settings.square_bubbles;
+    if settings.flat_chat_list {
+        palette.sidebar = palette.surface;
+        palette.sidebar_hover = palette.row_hover;
+        palette.sidebar_selected = palette.surface_raised;
     }
-    let light = settings.scheme == Scheme::Light && settings.preset.has_light();
-    preset_palette(settings.preset, light)
+    palette
+}
+
+/// The accent, muted into the background far enough that the initials stay readable on it.
+fn initials_color(palette: &Palette) -> u32 {
+    let amount = if palette.light { 0.25 } else { 0.3 };
+    mix(palette.background, palette.accent, amount)
 }
 
 /// The colors a ready-made theme is made of: the message pane, the chat list beside it, the
@@ -268,6 +294,14 @@ fn colors_of(preset: Preset, light: bool) -> Colors {
             0x262335, 0x241b2f, 0x34294f, 0xffffff, 0xf2eef8, 0xb9b3d9, 0x9a9fc4, 0xff7edb,
             0x72f1b8, 0xfe4450, 0xfede5d,
         ),
+        (Preset::Gruvbox, false) => c(
+            0x282828, 0x1d2021, 0x3c3836, 0xfbf1c7, 0xe4d5b0, 0xbdae93, 0x928374, 0xfe8019,
+            0xb8bb26, 0xfb4934, 0xfabd2f,
+        ),
+        (Preset::Gruvbox, true) => c(
+            0xfbf1c7, 0xf2e5bc, 0xebdbb2, 0x32302f, 0x3c3836, 0x504945, 0x665c54, 0x8f3200,
+            0x79740e, 0x9d0006, 0xb57614,
+        ),
         (Preset::Dracula, _) | (Preset::Standard, _) => c(
             0x282a36, 0x21222c, 0x44475a, 0xf8f8f2, 0xe2e2dc, 0xb7bbd3, 0x959cc0, 0xc9a7f9,
             0x50fa7b, 0xff5555, 0xffb86c,
@@ -320,6 +354,7 @@ pub fn preset_palette(preset: Preset, light: bool) -> Palette {
     p.red_soft = mix(colors.red, text, 0.25);
     p.red_tint = mix(colors.red, text, 0.4);
     p.amber = colors.amber;
+    p.initials = initials_color(&p);
     if preset == Preset::Synthwave {
         neon(&mut p);
     }
@@ -628,6 +663,36 @@ mod tests {
     }
 
     #[test]
+    fn initials_are_readable_on_their_one_color_in_every_look() {
+        for preset in Preset::ALL {
+            for scheme in [Scheme::Dark, Scheme::Light] {
+                for accent in Accent::ALL {
+                    for soft in [false, true] {
+                        let palette = build_for(&AppearanceSettings {
+                            preset,
+                            scheme,
+                            accent,
+                            soft,
+                            ..AppearanceSettings::default()
+                        });
+                        let ratio = contrast(palette.foreground, palette.initials);
+                        assert!(ratio >= 4.5, "{preset:?} {scheme:?} {accent:?} {ratio:.2}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_flat_chat_list_matches_the_message_pane() {
+        let palette = build_for(&AppearanceSettings {
+            flat_chat_list: true,
+            ..AppearanceSettings::default()
+        });
+        assert_eq!(palette.sidebar, palette.surface);
+    }
+
+    #[test]
     fn a_theme_only_goes_light_when_it_has_a_light_version() {
         let mut settings = AppearanceSettings {
             scheme: Scheme::Light,
@@ -640,7 +705,7 @@ mod tests {
         settings.scheme = Scheme::Dark;
         assert!(!build_for(&settings).light);
         settings.preset = Preset::Standard;
-        assert_eq!(build_for(&settings), AMOLED);
+        assert_eq!(build_for(&settings).background, AMOLED.background);
     }
 
     #[test]

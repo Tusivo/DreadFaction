@@ -5,6 +5,8 @@
 //! `main_window`). Wayland gives clients no position, so there only the size and the maximized
 //! state come back.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,7 +14,11 @@ use gpui_kit::*;
 use store::Store;
 use uuid::Uuid;
 
+use crate::notify::platform;
+
 const MAIN_WINDOW_KEY: &str = "main_window_bounds";
+/// The call window keeps its size and maximized state; it always opens centered.
+const CALL_WINDOW_KEY: &str = "call_window_bounds";
 /// A resize sends a bounds change per frame; the store is written once the window holds still.
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 /// How much of the window's top strip must lie on its display for the position to be kept.
@@ -46,6 +52,7 @@ impl Global for Pending {}
 struct Seen {
     windowed: Bounds<Pixels>,
     display: Option<Uuid>,
+    maximized: bool,
 }
 
 /// Sets the main window's bounds and display: the saved placement fitted to its display, or
@@ -108,9 +115,11 @@ pub fn track_main_window<T: 'static>(store: Arc<Store>, window: &mut Window, cx:
     }
     // A window opened maximized starts from the restore bounds it was opened with. Wayland names
     // the display only after the first configure, so the saved one stands in until then.
+    let saved = saved_placement(&store, cx);
     let seen = Seen {
         windowed: window.window_bounds().get_bounds(),
-        display: display_uuid(window, cx).or_else(|| saved_placement(&store, cx)?.display),
+        display: display_uuid(window, cx).or_else(|| saved?.display),
+        maximized: saved.is_some_and(|saved| saved.maximized),
     };
     let pending = cx.global_mut::<Pending>();
     pending.window = Some(window.window_handle());
@@ -174,6 +183,14 @@ fn flush(store: &Store, cx: &mut App) {
 /// X11 reports a fullscreen window, or a maximized one while minimized, as windowed: a window
 /// that covers its display counts as maximized and keeps the windowed bounds it had before.
 fn read_placement(window: &Window, seen: &mut Seen, cx: &App) -> Placement {
+    // A minimized window no longer says whether it was maximized, so what it was before stands.
+    if platform::native_handle(window).is_some_and(platform::window_minimized) {
+        return Placement {
+            maximized: seen.maximized,
+            bounds: seen.windowed,
+            display: seen.display,
+        };
+    }
     let display = window.display(cx);
     if let Some(uuid) = display.as_ref().and_then(|display| display.uuid().ok()) {
         seen.display = Some(uuid);
@@ -193,11 +210,92 @@ fn read_placement(window: &Window, seen: &mut Seen, cx: &App) -> Placement {
             true
         }
     };
+    seen.maximized = maximized;
     Placement {
         maximized,
         bounds: seen.windowed,
         display: seen.display,
     }
+}
+
+/// Opens the call window at the size it last had, or maximized if it was, in the middle of the
+/// display it was last on.
+pub fn apply_call_window_placement(
+    options: &mut WindowOptions,
+    store: &Store,
+    default_size: Size<Pixels>,
+    min_size: Size<Pixels>,
+    cx: &App,
+) {
+    let saved = store
+        .meta(CALL_WINDOW_KEY)
+        .ok()
+        .flatten()
+        .as_deref()
+        .and_then(decode);
+    let display = saved
+        .and_then(|saved| saved.display)
+        .and_then(|uuid| {
+            cx.displays()
+                .into_iter()
+                .find(|display| display.uuid().ok() == Some(uuid))
+        })
+        .or_else(|| cx.primary_display());
+    let wanted = saved.map_or(default_size, |saved| saved.bounds.size);
+    let bounds = match &display {
+        Some(display) => centered_in(wanted, min_size, display.visible_bounds()),
+        None => Bounds::centered(None, wanted.max(&min_size), cx),
+    };
+    options.display_id = display.map(|display| display.id());
+    // The test platform's window cannot maximize; it panics on the request.
+    let maximized = saved.is_some_and(|saved| saved.maximized) && !cfg!(test);
+    options.window_bounds = Some(if maximized {
+        WindowBounds::Maximized(bounds)
+    } else {
+        WindowBounds::Windowed(bounds)
+    });
+}
+
+/// Saves the call window's size [`SAVE_DELAY`] after it last changed.
+pub fn track_call_window<T: 'static>(store: Arc<Store>, window: &mut Window, cx: &mut Context<T>) {
+    let saved = store
+        .meta(CALL_WINDOW_KEY)
+        .ok()
+        .flatten()
+        .as_deref()
+        .and_then(decode);
+    let seen = Cell::new(Seen {
+        windowed: window.window_bounds().get_bounds(),
+        display: display_uuid(window, cx),
+        maximized: saved.is_some_and(|saved| saved.maximized),
+    });
+    let generation = Rc::new(Cell::new(0u64));
+    cx.observe_window_bounds(window, move |_, window, cx| {
+        let mut now = seen.get();
+        let placement = read_placement(window, &mut now, cx);
+        seen.set(now);
+        generation.set(generation.get().wrapping_add(1));
+        let (this, latest) = (generation.get(), generation.clone());
+        let store = store.clone();
+        cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(SAVE_DELAY).await;
+            // The window may be gone by now; what it reported last still counts.
+            if latest.get() == this {
+                cx.update(|_| save_as(&store, CALL_WINDOW_KEY, placement));
+            }
+        })
+        .detach();
+    })
+    .detach();
+}
+
+/// `wanted`, kept between `min_size` and the display, in the middle of `visible`.
+fn centered_in(
+    wanted: Size<Pixels>,
+    min_size: Size<Pixels>,
+    visible: Bounds<Pixels>,
+) -> Bounds<Pixels> {
+    Bounds::centered_at(visible.center(), wanted.max(&min_size).min(&visible.size))
 }
 
 fn display_uuid(window: &Window, cx: &App) -> Option<Uuid> {
@@ -218,11 +316,15 @@ fn saved_placement(store: &Store, cx: &App) -> Option<Placement> {
 }
 
 fn save(store: &Store, placement: Placement) {
+    save_as(store, MAIN_WINDOW_KEY, placement);
+}
+
+fn save_as(store: &Store, key: &str, placement: Placement) {
     let Some(text) = encode(placement) else {
         return;
     };
-    if let Err(error) = store.set_meta(MAIN_WINDOW_KEY, &text) {
-        log::warn!("main window placement not saved: {error}");
+    if let Err(error) = store.set_meta(key, &text) {
+        log::warn!("window placement not saved: {error}");
     }
 }
 
@@ -319,7 +421,7 @@ mod tests {
     use gpui_kit::{Bounds, Pixels, Size, point, px, size};
     use uuid::Uuid;
 
-    use super::{Placement, decode, encode, fit};
+    use super::{Placement, centered_in, decode, encode, fit};
 
     fn rect(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
         Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
@@ -400,6 +502,18 @@ mod tests {
     fn a_window_larger_than_the_display_shrinks_to_it() {
         let bounds = rect(0., 0., 3000., 1800.);
         assert_eq!(fit(bounds, MIN, screen()), screen());
+    }
+
+    #[test]
+    fn the_call_window_opens_centered_at_its_size() {
+        assert_eq!(
+            centered_in(size(px(1000.), px(600.)), MIN, screen()),
+            rect(460., 240., 1000., 600.)
+        );
+        assert_eq!(
+            centered_in(size(px(4000.), px(3000.)), MIN, screen()),
+            screen()
+        );
     }
 
     #[test]

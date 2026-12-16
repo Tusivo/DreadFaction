@@ -7,6 +7,9 @@ const SCHEME_KEY: &str = "scheme";
 const ACCENT_KEY: &str = "accent";
 const SOFT_KEY: &str = "soft";
 const PRESET_KEY: &str = "preset";
+const VARIED_INITIALS_KEY: &str = "varied_initials";
+const FLAT_LIST_KEY: &str = "flat_chat_list";
+const SQUARE_BUBBLES_KEY: &str = "square_bubbles";
 pub const ZOOM_STEPS: [f32; 14] = [
     0.5, 0.67, 0.75, 0.8, 0.9, 1., 1.1, 1.25, 1.5, 1.75, 2., 2.5, 3., 4.,
 ];
@@ -148,10 +151,11 @@ pub enum Preset {
     Nord,
     Dracula,
     Synthwave,
+    Gruvbox,
 }
 
 impl Preset {
-    pub const ALL: [Preset; 7] = [
+    pub const ALL: [Preset; 8] = [
         Preset::Standard,
         Preset::Catppuccin,
         Preset::TokyoNight,
@@ -159,6 +163,7 @@ impl Preset {
         Preset::Nord,
         Preset::Dracula,
         Preset::Synthwave,
+        Preset::Gruvbox,
     ];
 
     pub fn key(self) -> &'static str {
@@ -170,6 +175,7 @@ impl Preset {
             Preset::Nord => "nord",
             Preset::Dracula => "dracula",
             Preset::Synthwave => "synthwave",
+            Preset::Gruvbox => "gruvbox",
         }
     }
 
@@ -186,6 +192,7 @@ impl Preset {
             Preset::Nord => "Nord",
             Preset::Dracula => "Dracula",
             Preset::Synthwave => "Synthwave '84",
+            Preset::Gruvbox => "Gruvbox",
         }
     }
 
@@ -193,7 +200,7 @@ impl Preset {
     pub fn has_light(self) -> bool {
         matches!(
             self,
-            Preset::Standard | Preset::Catppuccin | Preset::RosePine
+            Preset::Standard | Preset::Catppuccin | Preset::RosePine | Preset::Gruvbox
         )
     }
 }
@@ -207,6 +214,11 @@ pub struct AppearanceSettings {
     /// Dark gray instead of pure black, or light gray instead of white.
     pub soft: bool,
     pub preset: Preset,
+    /// Initial pictures in many colors. Off gives them all one color that suits the theme.
+    pub varied_initials: bool,
+    /// The chat list in the same color as the messages, without the gray step between them.
+    pub flat_chat_list: bool,
+    pub square_bubbles: bool,
 }
 
 impl Default for AppearanceSettings {
@@ -218,6 +230,9 @@ impl Default for AppearanceSettings {
             accent: Accent::default(),
             soft: false,
             preset: Preset::default(),
+            varied_initials: false,
+            flat_chat_list: false,
+            square_bubbles: false,
         }
     }
 }
@@ -263,13 +278,16 @@ pub fn save(store: &Store, settings: &AppearanceSettings) {
 
 fn serialize(settings: &AppearanceSettings) -> String {
     format!(
-        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}\n{PRESET_KEY}={}",
+        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}\n{PRESET_KEY}={}\n{VARIED_INITIALS_KEY}={}\n{FLAT_LIST_KEY}={}\n{SQUARE_BUBBLES_KEY}={}",
         settings.app_icon.key(),
         settings.zoom,
         settings.scheme.key(),
         settings.accent.key(),
         settings.soft,
-        settings.preset.key()
+        settings.preset.key(),
+        settings.varied_initials,
+        settings.flat_chat_list,
+        settings.square_bubbles
     )
 }
 
@@ -307,6 +325,15 @@ fn parse(text: &str) -> AppearanceSettings {
                     settings.preset = preset;
                 }
             }
+            Some((VARIED_INITIALS_KEY, value)) => {
+                settings.varied_initials = value == "true";
+            }
+            Some((FLAT_LIST_KEY, value)) => {
+                settings.flat_chat_list = value == "true";
+            }
+            Some((SQUARE_BUBBLES_KEY, value)) => {
+                settings.square_bubbles = value == "true";
+            }
             _ => {}
         }
     }
@@ -326,6 +353,9 @@ mod tests {
             accent: Accent::Teal,
             soft: true,
             preset: Preset::Nord,
+            varied_initials: true,
+            flat_chat_list: true,
+            square_bubbles: true,
         };
         assert_eq!(parse(&serialize(&settings)), settings);
     }
@@ -350,6 +380,9 @@ mod tests {
             accent: Accent::Violet,
             soft: true,
             preset: Preset::Dracula,
+            varied_initials: true,
+            flat_chat_list: true,
+            square_bubbles: true,
         };
         save(&store, &changed);
         assert_eq!(load(&store), changed);

@@ -109,19 +109,30 @@ pub struct Corners {
 }
 
 pub fn bubble_corners(own: bool, series: Series) -> Corners {
-    let joined = |joined: bool| if joined { CORNER_SERIES } else { CORNER_RADIUS };
+    let radius = if app_base::theme::palette().square_bubbles {
+        CORNER_SERIES.min(CORNER_RADIUS)
+    } else {
+        CORNER_RADIUS
+    };
+    let joined = |joined: bool| {
+        if joined {
+            CORNER_SERIES.min(radius)
+        } else {
+            radius
+        }
+    };
     if own {
         Corners {
-            top_left: CORNER_RADIUS,
+            top_left: radius,
             top_right: joined(series.has_prev),
             bottom_right: joined(series.has_next),
-            bottom_left: CORNER_RADIUS,
+            bottom_left: radius,
         }
     } else {
         Corners {
             top_left: joined(series.has_prev),
-            top_right: CORNER_RADIUS,
-            bottom_right: CORNER_RADIUS,
+            top_right: radius,
+            bottom_right: radius,
             bottom_left: joined(series.has_next),
         }
     }

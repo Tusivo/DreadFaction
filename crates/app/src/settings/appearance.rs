@@ -89,7 +89,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(scheme, now.accent, now.soft, now.preset, &store, cx);
+            active_appearance::set_look(AppearanceSettings { scheme, ..now }, &store, cx);
         })
     });
     let preset_tiles = Preset::ALL.into_iter().map(|preset| {
@@ -103,7 +103,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(now.scheme, now.accent, now.soft, preset, &store, cx);
+            active_appearance::set_look(AppearanceSettings { preset, ..now }, &store, cx);
         })
     });
     let accent_swatches = Accent::ALL.into_iter().map(|accent| {
@@ -117,7 +117,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(now.scheme, accent, now.soft, now.preset, &store, cx);
+            active_appearance::set_look(AppearanceSettings { accent, ..now }, &store, cx);
         })
     });
     let softer = {
@@ -132,9 +132,60 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
         .on_click(move |_, _, cx| {
             let store = app.read(cx).store.clone();
             let now = active_appearance::current(cx);
-            active_appearance::set_theme(now.scheme, now.accent, !now.soft, now.preset, &store, cx);
+            active_appearance::set_look(
+                AppearanceSettings {
+                    soft: !now.soft,
+                    ..now
+                },
+                &store,
+                cx,
+            );
         })
     };
+    let look_toggles = [
+        (
+            "settings-varied-initials",
+            "settings.appearance.varied_initials",
+            current.varied_initials,
+            (|now: AppearanceSettings| AppearanceSettings {
+                varied_initials: !now.varied_initials,
+                ..now
+            }) as fn(AppearanceSettings) -> AppearanceSettings,
+        ),
+        (
+            "settings-flat-chat-list",
+            "settings.appearance.flat_chat_list",
+            current.flat_chat_list,
+            |now| AppearanceSettings {
+                flat_chat_list: !now.flat_chat_list,
+                ..now
+            },
+        ),
+        (
+            "settings-square-bubbles",
+            "settings.appearance.square_bubbles",
+            current.square_bubbles,
+            |now| AppearanceSettings {
+                square_bubbles: !now.square_bubbles,
+                ..now
+            },
+        ),
+    ]
+    .map(|(id, key, on, flip)| {
+        let app = app.clone();
+        toggle_row(
+            id,
+            tr(key),
+            tr(&format!("{key}_detail")),
+            theme::text_muted(),
+            on,
+        )
+        .on_click(move |_, _, cx| {
+            let store = app.read(cx).store.clone();
+            let now = active_appearance::current(cx);
+            active_appearance::set_look(flip(now), &store, cx);
+        })
+    });
     v_flex()
         .w_full()
         .child(caption(&tr("settings.caption.language")))
@@ -150,11 +201,15 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             ),
         ))
         .child(caption(tr("settings.caption.theme")))
-        .child(choice_group(
-            tr("settings.appearance.preset"),
-            tr("settings.appearance.preset_detail"),
-            preset_tiles,
-        ))
+        // Four tiles to a row, so the eight themes make two even rows.
+        .child(
+            choice_group(
+                tr("settings.appearance.preset"),
+                tr("settings.appearance.preset_detail"),
+                preset_tiles,
+            )
+            .max_w(px(4. * TILE_WIDTH + 3. * TILE_GAP + 2. * ROW_INSET)),
+        )
         // A theme that has no light version stays dark, so the choice would do nothing.
         .when(current.preset.has_light(), |page| {
             page.child(choice_group(
@@ -172,6 +227,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             ))
             .child(softer)
         })
+        .children(look_toggles)
         .child(caption(tr("settings.caption.regional_format")))
         .children(super::regional::rows(app, cx))
         .child(caption(tr("settings.caption.app_icon")))

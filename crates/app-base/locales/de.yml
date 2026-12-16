@@ -191,6 +191,12 @@ settings:
     teams_channels: Teams und Kanäle
     show_preview: Nachrichtenvorschau anzeigen
   appearance:
+    varied_initials: Bunte Initialen
+    varied_initials_detail: Jede Person ohne Bild erhält eine eigene Farbe. Aus verwendet eine Farbe des Designs.
+    flat_chat_list: Schlichte Chatliste
+    flat_chat_list_detail: Die Chatliste hat dieselbe Farbe wie die Nachrichten.
+    square_bubbles: Eckige Nachrichten
+    square_bubbles_detail: Nachrichten mit weniger runden Ecken.
     preset: Design
     preset_detail: Fertige Designs. Standard folgt dem Farbschema, der Akzentfarbe und der Weichheit darunter.
     scheme: Farbschema

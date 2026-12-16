@@ -191,6 +191,12 @@ settings:
     teams_channels: Teams and channels
     show_preview: Show message preview
   appearance:
+    varied_initials: Colorful initials
+    varied_initials_detail: Each person without a picture gets their own color. Off uses one color from the theme.
+    flat_chat_list: Plain chat list
+    flat_chat_list_detail: Gives the chat list the same color as the messages.
+    square_bubbles: Square message corners
+    square_bubbles_detail: Messages with tighter corners.
     preset: Theme
     preset_detail: Ready-made looks. Standard follows the color scheme, accent and softness below.
     scheme: Color scheme
