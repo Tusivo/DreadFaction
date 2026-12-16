@@ -16,22 +16,22 @@ pub const ZOOM_STEPS: [f32; 14] = [
     0.5, 0.67, 0.75, 0.8, 0.9, 1., 1.1, 1.25, 1.5, 1.75, 2., 2.5, 3., 4.,
 ];
 pub const DEFAULT_ZOOM: f32 = 1.;
-const DREADFACTION_ICON_PNG: &[u8] = include_bytes!("../../app/assets/icon/dreadfaction-256.png");
-const EMBER_ICON_PNG: &[u8] = include_bytes!("../../app/assets/icon/dreadfaction-ember-256.png");
+const EMBERTEAMS_ICON_PNG: &[u8] = include_bytes!("../../app/assets/icon/emberteams-256.png");
+const EMBER_ICON_PNG: &[u8] = include_bytes!("../../app/assets/icon/emberteams-ember-256.png");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AppIcon {
     #[default]
-    DreadFaction,
+    EmberTeams,
     Ember,
 }
 
 impl AppIcon {
-    pub const ALL: [AppIcon; 2] = [AppIcon::DreadFaction, AppIcon::Ember];
+    pub const ALL: [AppIcon; 2] = [AppIcon::EmberTeams, AppIcon::Ember];
 
     pub fn key(self) -> &'static str {
         match self {
-            AppIcon::DreadFaction => "dreadfaction",
+            AppIcon::EmberTeams => "emberteams",
             AppIcon::Ember => "ember",
         }
     }
@@ -42,14 +42,14 @@ impl AppIcon {
 
     pub fn label(self) -> &'static str {
         match self {
-            AppIcon::DreadFaction => "DreadFaction",
+            AppIcon::EmberTeams => "EmberTeams",
             AppIcon::Ember => "Ember",
         }
     }
 
     pub fn png(self) -> &'static [u8] {
         match self {
-            AppIcon::DreadFaction => DREADFACTION_ICON_PNG,
+            AppIcon::EmberTeams => EMBERTEAMS_ICON_PNG,
             AppIcon::Ember => EMBER_ICON_PNG,
         }
     }

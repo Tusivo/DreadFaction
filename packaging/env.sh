@@ -3,9 +3,9 @@
 #
 # Exports:
 #   ROOT              workspace root
-#   VERSION           [workspace.package] version from Cargo.toml (override: DREADFACTION_VERSION)
+#   VERSION           [workspace.package] version from Cargo.toml (override: EMBERTEAMS_VERSION)
 #   DIST              output directory for release artifacts (default: $ROOT/dist/release)
-#   BUILD_DATE        UTC build date, YYYY-MM-DD (override: DREADFACTION_BUILD_DATE)
+#   BUILD_DATE        UTC build date, YYYY-MM-DD (override: EMBERTEAMS_BUILD_DATE)
 #   CARGO_TARGET_DIR  cargo's target dir (default: $ROOT/target)
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,7 +19,7 @@ workspace_version() {
   ' "$ROOT/Cargo.toml"
 }
 
-VERSION="${DREADFACTION_VERSION:-$(workspace_version)}"
+VERSION="${EMBERTEAMS_VERSION:-$(workspace_version)}"
 VERSION="${VERSION#v}"
 if [[ -z "$VERSION" ]]; then
   echo "error: could not read [workspace.package] version from $ROOT/Cargo.toml" >&2
@@ -31,7 +31,7 @@ DIST="${DIST:-$ROOT/dist/release}"
 mkdir -p "$DIST"
 export DIST
 
-export BUILD_DATE="${DREADFACTION_BUILD_DATE:-$(date -u +%Y-%m-%d)}"
+export BUILD_DATE="${EMBERTEAMS_BUILD_DATE:-$(date -u +%Y-%m-%d)}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 
 # Emit a GitHub Actions warning (plain stderr outside Actions).

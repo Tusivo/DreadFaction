@@ -48,19 +48,19 @@ use crate::call::remote_command::{
 pub use app_base::updater;
 use views::shell::{AppShell, OpenTarget, Startup, bind_keys};
 
-const LINUX_APP_ID: &str = "dreadfaction";
+const LINUX_APP_ID: &str = "emberteams";
 const VERSION_MARKER: &str = concat!("teams-build:", env!("TEAMS_BUILD_VERSION"));
-const HTTP_USER_AGENT: &str = "dreadfaction";
+const HTTP_USER_AGENT: &str = "emberteams";
 const WINDOW_WIDTH: f32 = 1240.;
 const WINDOW_HEIGHT: f32 = 820.;
 const WINDOW_MIN_WIDTH: f32 = 640.;
 const WINDOW_MIN_HEIGHT: f32 = 480.;
 const ENDPOINT_UNREGISTER_TIMEOUT: Duration = Duration::from_millis(800);
-const SINGLE_INSTANCE_NAME: &str = "dreadfaction";
+const SINGLE_INSTANCE_NAME: &str = "emberteams";
 #[cfg(windows)]
 const WEBVIEW_FOLDER: &str = "WebView2";
 #[cfg(windows)]
-const DEMO_WEBVIEW_FOLDER: &str = "dreadfaction-demo-WebView2";
+const DEMO_WEBVIEW_FOLDER: &str = "emberteams-demo-WebView2";
 
 #[derive(Default)]
 struct Arguments {
@@ -308,7 +308,7 @@ fn main() {
     }
     let folder_move = (!arguments.demo
         && arguments.database.is_none()
-        && std::env::var_os(updater::RELAUNCH_ENV).is_none()
+        && updater::relaunch_value().is_none()
         && !single_instance::is_running(&store::account::scoped(SINGLE_INSTANCE_NAME)))
     .then(store::account::move_legacy_folders);
     session::ensure_crypto_provider();
@@ -337,7 +337,7 @@ fn main() {
     app_base::linux_fonts::hide_system_color_emoji();
     let mut sign_out_notice = None;
     if !arguments.demo && arguments.database.is_none() {
-        let relaunch_value = std::env::var(updater::RELAUNCH_ENV).ok();
+        let relaunch_value = updater::relaunch_value();
         if let Some(value) = &relaunch_value {
             updater::wait_for_previous_exit(value);
         }
@@ -359,6 +359,11 @@ fn main() {
     }
     #[cfg(any(windows, target_os = "linux"))]
     updater::clean_up_old_binary();
+    // Only a shipped copy: a development build would point the entry at its build folder.
+    #[cfg(all(windows, not(debug_assertions)))]
+    if !arguments.demo {
+        app_base::autostart::adopt_legacy_entry();
+    }
     // Cold start (ADR 0031): if there is neither a persisted account context nor an existing
     // Work browser profile (WebView2 folder on Windows, managed Chromium on Linux/macOS), ask
     // for an email before opening any browser/backend.

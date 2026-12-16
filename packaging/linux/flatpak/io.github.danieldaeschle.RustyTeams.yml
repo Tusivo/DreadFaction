@@ -1,4 +1,4 @@
-# Flatpak manifest for DreadFaction, attached to releases (packaging/linux/flatpak-bundle.sh).
+# Flatpak manifest for EmberTeams, attached to releases (packaging/linux/flatpak-bundle.sh).
 #
 # It repackages the prebuilt binary from package.sh's tarball (packaging/linux/flatpak-bundle.sh):
 # libwebrtc is downloaded during the cargo build, which flatpak-builder's offline build does not
@@ -11,14 +11,14 @@
 # on the host.
 #
 # The app id must be reverse-DNS, so the desktop file and icon are renamed to it; the window's
-# Wayland app id stays dreadfaction (StartupWMClass in the desktop file pairs them on X11).
-id: io.github.danieldaeschle.DreadFaction
+# Wayland app id stays emberteams (StartupWMClass in the desktop file pairs them on X11).
+id: io.github.danieldaeschle.EmberTeams
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 command: teams
-rename-desktop-file: dreadfaction.desktop
-rename-icon: dreadfaction
+rename-desktop-file: emberteams.desktop
+rename-icon: emberteams
 finish-args:
   # Display: Wayland first; X11 only when no Wayland compositor is running.
   - --socket=wayland
@@ -47,18 +47,18 @@ finish-args:
 build-options:
   no-debuginfo: true
 modules:
-  - name: dreadfaction
+  - name: emberteams
     buildsystem: simple
     build-commands:
       - install -Dm755 bin/teams /app/bin/teams
-      - install -Dm644 share/applications/dreadfaction.desktop /app/share/applications/dreadfaction.desktop
+      - install -Dm644 share/applications/emberteams.desktop /app/share/applications/emberteams.desktop
       # rename-desktop-file and rename-icon do not touch the metainfo: point it at the new names.
       - >-
-        sed -e 's|<launchable type="desktop-id">dreadfaction.desktop<|<launchable type="desktop-id">io.github.danieldaeschle.DreadFaction.desktop<|'
-        -e 's|<icon type="stock">dreadfaction<|<icon type="stock">io.github.danieldaeschle.DreadFaction<|'
-        share/metainfo/io.github.danieldaeschle.DreadFaction.metainfo.xml
-        | install -Dm644 /dev/stdin /app/share/metainfo/io.github.danieldaeschle.DreadFaction.metainfo.xml
-      - mkdir -p /app/share/icons /app/share/doc && cp -R share/icons/hicolor /app/share/icons/ && cp -R share/doc/dreadfaction /app/share/doc/
+        sed -e 's|<launchable type="desktop-id">emberteams.desktop<|<launchable type="desktop-id">io.github.danieldaeschle.EmberTeams.desktop<|'
+        -e 's|<icon type="stock">emberteams<|<icon type="stock">io.github.danieldaeschle.EmberTeams<|'
+        share/metainfo/io.github.danieldaeschle.EmberTeams.metainfo.xml
+        | install -Dm644 /dev/stdin /app/share/metainfo/io.github.danieldaeschle.EmberTeams.metainfo.xml
+      - mkdir -p /app/share/icons /app/share/doc && cp -R share/icons/hicolor /app/share/icons/ && cp -R share/doc/emberteams /app/share/doc/
     sources:
       - type: dir
         path: stage

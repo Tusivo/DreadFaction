@@ -111,7 +111,7 @@ pub struct Browser {
 }
 
 /// Marker that Teams runs behind the MCAS proxy, next to the mode file
-/// (`dreadfaction-chrome.mode` gives `dreadfaction-chrome.mcas`).
+/// (`emberteams-chrome.mode` gives `emberteams-chrome.mcas`).
 fn mcas_marker(config: &Config) -> std::path::PathBuf {
     config.mode_file.with_extension("mcas")
 }
@@ -1279,9 +1279,9 @@ mod tests {
     #[test]
     fn mcas_marker_sits_next_to_the_mode_file_and_comes_and_goes() {
         let dir = tempfile::tempdir().unwrap();
-        let mode_file = dir.path().join("dreadfaction-chrome.mode");
+        let mode_file = dir.path().join("emberteams-chrome.mode");
         let marker = mode_file.with_extension("mcas");
-        assert!(marker.ends_with("dreadfaction-chrome.mcas"));
+        assert!(marker.ends_with("emberteams-chrome.mcas"));
         write_mcas_marker(&marker).unwrap();
         assert!(marker.exists());
         remove_mcas_marker(&marker).unwrap();

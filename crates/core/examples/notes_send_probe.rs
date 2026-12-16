@@ -19,7 +19,7 @@ async fn main() {
     let sent = engine
         .send_message_with_extras(
             NOTES_CHAT_ID,
-            "<p>dreadfaction notes send probe</p>",
+            "<p>emberteams notes send probe</p>",
             None,
             &[],
             &MessageExtras::default(),
@@ -36,7 +36,7 @@ async fn main() {
         .edit_message_html(
             NOTES_CHAT_ID,
             &message_id,
-            "<p>dreadfaction notes probe edited</p>",
+            "<p>emberteams notes probe edited</p>",
             &[],
         )
         .await;

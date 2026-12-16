@@ -4,7 +4,7 @@ use gpui_kit::*;
 use super::rows::{caption, control_row, text_button};
 use crate::{format, updater};
 
-/// DreadFaction is a fork of this project.
+/// EmberTeams is a fork of this project.
 const UPSTREAM_URL: &str = "https://github.com/danieldaeschle/rusty-teams";
 
 pub fn render() -> Div {
@@ -12,10 +12,10 @@ pub fn render() -> Div {
     let copied = build_id.to_owned();
     v_flex()
         .w_full()
-        .child(caption("DREADFACTION"))
+        .child(caption("EMBERTEAMS"))
         .child(control_row(
             "Based on Rusty Teams",
-            "DreadFaction is a fork of Rusty Teams by Daniel Däschle, under the MIT licence",
+            "EmberTeams is a fork of Rusty Teams by Daniel Däschle, under the MIT licence",
             text_button("settings-upstream", "View on GitHub")
                 .on_click(|_, _, cx| app_base::open_link::open_url(cx, UPSTREAM_URL)),
         ))

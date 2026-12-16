@@ -141,7 +141,7 @@ impl StayAwake {
         let inhibitor = std::process::Command::new("systemd-inhibit")
             .args([
                 "--what=idle:sleep",
-                "--who=DreadFaction",
+                "--who=EmberTeams",
                 &format!("--why={REASON}"),
                 "--mode=block",
                 "cat",

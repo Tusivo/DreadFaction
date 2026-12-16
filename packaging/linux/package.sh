@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build and package DreadFaction for Linux (<arch> is x86_64 or aarch64):
+# Build and package EmberTeams for Linux (<arch> is x86_64 or aarch64):
 #
-#   $DIST/dreadfaction-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
-#   $DIST/dreadfaction-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
-#   $DIST/dreadfaction-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
-#   $DIST/dreadfaction-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
-#   $DIST/dreadfaction-<version>-linux-<arch>.pkg.tar.zst     Arch Linux
-#   $DIST/dreadfaction-<version>-linux-<arch>.tar.gz          plain FHS-style tree (bin/, share/)
+#   $DIST/emberteams-<version>-linux-<arch>.AppImage        any distro with glibc >= the build host's
+#   $DIST/emberteams-<version>-linux-<arch>.AppImage.zsync  delta updates (needs zsyncmake)
+#   $DIST/emberteams-<version>-linux-<arch>.deb             Debian, Ubuntu, Mint, Pop!_OS, ...
+#   $DIST/emberteams-<version>-linux-<arch>.rpm             Fedora, openSUSE, RHEL, ...
+#   $DIST/emberteams-<version>-linux-<arch>.pkg.tar.zst     Arch Linux
+#   $DIST/emberteams-<version>-linux-<arch>.tar.gz          plain FHS-style tree (bin/, share/)
 #
 # Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm archlinux tar"]
 #
@@ -24,9 +24,9 @@ HERE="$ROOT/packaging/linux"
 # shellcheck source=verified-download.sh
 . "$HERE/verified-download.sh"
 # The window's app id, the .desktop file and the icon name (DESKTOP_ID in linux_desktop.rs).
-DESKTOP_ID=dreadfaction
-# The AppStream component id (packaging/linux/dreadfaction.metainfo.xml.in).
-COMPONENT_ID=io.github.danieldaeschle.DreadFaction
+DESKTOP_ID=emberteams
+# The AppStream component id (packaging/linux/emberteams.metainfo.xml.in).
+COMPONENT_ID=io.github.danieldaeschle.EmberTeams
 
 SKIP_BUILD=0
 FORMATS="appimage deb rpm archlinux tar"
@@ -45,10 +45,10 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export DREADFACTION_MAINTAINER="${DREADFACTION_MAINTAINER:-Daniel Däschle <30751516+danieldaeschle@users.noreply.github.com>}"
-BASENAME="dreadfaction-$VERSION-linux-$ARCH"
+export EMBERTEAMS_MAINTAINER="${EMBERTEAMS_MAINTAINER:-Daniel Däschle <30751516+danieldaeschle@users.noreply.github.com>}"
+BASENAME="emberteams-$VERSION-linux-$ARCH"
 
-echo "==> DreadFaction $VERSION for Linux $ARCH ($FORMATS)"
+echo "==> EmberTeams $VERSION for Linux $ARCH ($FORMATS)"
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
   (cd "$ROOT" && cargo build --release --locked -p app)
@@ -68,8 +68,8 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$BUILD_DATE/g" \
   "$HERE/$DESKTOP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$COMPONENT_ID.metainfo.xml"
 mkdir -p "$STAGE/usr/share/icons"
 cp -R "$HERE/hicolor" "$STAGE/usr/share/icons/"
-mkdir -p "$STAGE/usr/share/doc/dreadfaction"
-copy_docs "$STAGE/usr/share/doc/dreadfaction"
+mkdir -p "$STAGE/usr/share/doc/emberteams"
+copy_docs "$STAGE/usr/share/doc/emberteams"
 
 if command -v desktop-file-validate >/dev/null; then
   desktop-file-validate "$STAGE/usr/share/applications/$DESKTOP_ID.desktop"
@@ -112,7 +112,7 @@ fi
 
 # ---- AppImage -----------------------------------------------------------------------------------
 if has appimage; then
-  APPDIR="$WORK/DreadFaction.AppDir"
+  APPDIR="$WORK/EmberTeams.AppDir"
   cp -R "$STAGE" "$APPDIR"
   # AppRun is a script, not a symlink: it installs the .desktop entry and icons into
   # $XDG_DATA_HOME before launching, so Wayland compositors can resolve the window's
@@ -165,8 +165,8 @@ if has appimage; then
   # fetch only the blocks that changed in a newer release, through the .zsync published next to
   # each AppImage on GitHub Releases. `latest` is the newest published release that is not a
   # pre-release. A fork's builds point at its own releases through GITHUB_REPOSITORY.
-  REPO="${GITHUB_REPOSITORY:-tusivo/DreadFaction}"
-  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|dreadfaction-*-linux-$ARCH.AppImage.zsync"
+  REPO="${GITHUB_REPOSITORY:-tusivo/EmberTeams}"
+  UPDATE_INFO="gh-releases-zsync|${REPO%%/*}|${REPO#*/}|latest|emberteams-*-linux-$ARCH.AppImage.zsync"
   # Extract-and-run: works without FUSE (containers, CI). The output embeds the static runtime,
   # so users don't need libfuse2 either. With zsyncmake on the host appimagetool also writes the
   # .zsync, into its working directory, hence the cd.

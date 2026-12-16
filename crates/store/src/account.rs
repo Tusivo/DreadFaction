@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use directories::ProjectDirs;
 
-use crate::store::{DATA_DIR_NAME, LEGACY_DATA_DIR_NAME};
+use crate::store::{DATA_DIR_NAME, LEGACY_DATA_DIR_NAMES};
 
 pub const ACCOUNT_FLAG: &str = "--account";
 const MAX_NAME_LENGTH: usize = 32;
@@ -96,41 +96,76 @@ pub fn project_dirs() -> Option<ProjectDirs> {
     named_dirs(base, account)
 }
 
-/// Moves this account's folders from the old product name (`ms-teams-linux`) to `DreadFaction`.
+/// Moves this account's folders from an earlier product name (`DreadFaction`, or
+/// `ms-teams-linux` before it) to `EmberTeams`, with the sign-in browser's profiles.
 /// Runs before anything resolves a path, and only while no other instance of the account runs.
 /// A folder that cannot move (another process holds a file in it) keeps the old name for this
 /// run; the next start tries again.
 pub fn move_legacy_folders() -> Result<bool, String> {
     let account = current();
-    let (Some(legacy), Some(new)) = (
-        named_dirs(LEGACY_DATA_DIR_NAME, account),
-        named_dirs(DATA_DIR_NAME, account),
-    ) else {
+    if let Some(base) = directories::BaseDirs::new() {
+        for directory in [base.data_local_dir(), base.data_dir()] {
+            move_legacy_profiles(directory, account);
+        }
+    }
+    let legacy_name = existing_legacy_name(account);
+    let (Some(legacy_name), Some(new)) = (legacy_name, named_dirs(DATA_DIR_NAME, account)) else {
         return Ok(false);
     };
-    move_folders(&folder_pairs(&legacy, &new, account))
+    let Some(legacy) = named_dirs(legacy_name, account) else {
+        return Ok(false);
+    };
+    move_folders(&folder_pairs(&legacy, legacy_name, &new, account))
+}
+
+/// The sign-in browser's profiles, and what sits beside them, carry the product's name. They
+/// hold the sign-in, so they move too. One a running browser holds stays for the next start.
+fn move_legacy_profiles(directory: &Path, account: Option<&str>) {
+    const PROFILES: [&str; 4] = ["chrome", "firefox", "chrome-personal", "firefox-personal"];
+    let mut names: Vec<String> = PROFILES
+        .iter()
+        .flat_map(|profile| {
+            let name = scoped_for(&format!("dreadfaction-{profile}"), account).into_owned();
+            [format!("{name}.mode"), format!("{name}.mcas"), name]
+        })
+        .collect();
+    names.push("dreadfaction-sign-in-browser".to_owned());
+    for name in names {
+        let old = directory.join(&name);
+        let new = directory.join(name.replacen("dreadfaction", "emberteams", 1));
+        if old.exists() && !new.exists() {
+            let _ = std::fs::rename(&old, &new);
+        }
+    }
+}
+
+fn exists(name: &str, account: Option<&str>) -> bool {
+    named_dirs(name, account).is_some_and(|directories| {
+        directories.data_local_dir().is_dir() || directories.data_dir().is_dir()
+    })
+}
+
+fn existing_legacy_name(account: Option<&str>) -> Option<&'static str> {
+    LEGACY_DATA_DIR_NAMES
+        .into_iter()
+        .find(|name| exists(name, account))
 }
 
 fn base_name(account: Option<&str>) -> &'static str {
-    let exists = |name| {
-        named_dirs(name, account).is_some_and(|directories| {
-            directories.data_local_dir().is_dir() || directories.data_dir().is_dir()
-        })
-    };
-    if exists(LEGACY_DATA_DIR_NAME) && !exists(DATA_DIR_NAME) {
-        LEGACY_DATA_DIR_NAME
-    } else {
-        DATA_DIR_NAME
+    match existing_legacy_name(account) {
+        Some(legacy) if !exists(DATA_DIR_NAME, account) => legacy,
+        _ => DATA_DIR_NAME,
     }
 }
 
 fn folder_pairs(
     legacy: &ProjectDirs,
+    legacy_name: &str,
     new: &ProjectDirs,
     account: Option<&str>,
 ) -> Vec<(PathBuf, PathBuf)> {
     let (legacy_name, new_name) = (
-        scoped_for(LEGACY_DATA_DIR_NAME, account),
+        scoped_for(legacy_name, account),
         scoped_for(DATA_DIR_NAME, account),
     );
     let mut pairs = Vec::new();
@@ -245,7 +280,7 @@ mod tests {
 
     #[test]
     fn without_an_account_names_and_ports_stay_the_default() {
-        assert_eq!(scoped_for("dreadfaction", None), "dreadfaction");
+        assert_eq!(scoped_for("emberteams", None), "emberteams");
         assert_eq!(ports_for(9222, None), [9222]);
     }
 
@@ -261,10 +296,7 @@ mod tests {
 
     #[test]
     fn an_account_suffixes_names() {
-        assert_eq!(
-            scoped_for("dreadfaction", Some("work")),
-            "dreadfaction-work"
-        );
+        assert_eq!(scoped_for("emberteams", Some("work")), "emberteams-work");
     }
 
     #[test]
@@ -295,8 +327,8 @@ mod tests {
     fn the_legacy_folders_move_to_the_new_name_data_first() {
         let root = tempfile::tempdir().unwrap();
         let (data, cache) = (root.path().join("data"), root.path().join("cache"));
-        let legacy_data = data.join(LEGACY_DATA_DIR_NAME);
-        let legacy_cache = cache.join(LEGACY_DATA_DIR_NAME);
+        let legacy_data = data.join(LEGACY_DATA_DIR_NAMES[0]);
+        let legacy_cache = cache.join(LEGACY_DATA_DIR_NAMES[0]);
         std::fs::create_dir_all(&legacy_data).unwrap();
         std::fs::create_dir_all(&legacy_cache).unwrap();
         std::fs::write(legacy_data.join("cache.sqlite3"), "db").unwrap();
@@ -333,6 +365,20 @@ mod tests {
     }
 
     #[test]
+    fn sign_in_profiles_move_to_the_new_name_without_overwriting() {
+        let root = tempfile::tempdir().unwrap();
+        let at = |name: &str| root.path().join(name);
+        std::fs::create_dir_all(at("dreadfaction-chrome")).unwrap();
+        std::fs::write(at("dreadfaction-chrome.mode"), "x").unwrap();
+        std::fs::create_dir_all(at("dreadfaction-firefox")).unwrap();
+        std::fs::create_dir_all(at("emberteams-firefox")).unwrap();
+        move_legacy_profiles(root.path(), None);
+        assert!(at("emberteams-chrome").is_dir() && at("emberteams-chrome.mode").is_file());
+        assert!(!at("dreadfaction-chrome").exists());
+        assert!(at("dreadfaction-firefox").is_dir());
+    }
+
+    #[test]
     fn an_existing_new_folder_is_never_overwritten() {
         let root = tempfile::tempdir().unwrap();
         let (old, new) = (root.path().join("old"), root.path().join("new"));
@@ -344,9 +390,9 @@ mod tests {
 
     #[test]
     fn the_product_folder_is_the_one_named_after_the_product() {
-        let legacy = named_dirs(LEGACY_DATA_DIR_NAME, Some("work")).expect("home directory");
+        let legacy = named_dirs("ms-teams-linux", Some("work")).expect("home directory");
         let new = named_dirs(DATA_DIR_NAME, Some("work")).expect("home directory");
-        let pairs = folder_pairs(&legacy, &new, Some("work"));
+        let pairs = folder_pairs(&legacy, "ms-teams-linux", &new, Some("work"));
         assert!(!pairs.is_empty() && pairs.len() <= 3);
         for (old, current) in &pairs {
             assert_eq!(old.file_name().unwrap(), "ms-teams-linux-work");
@@ -355,7 +401,7 @@ mod tests {
                     .file_name()
                     .unwrap()
                     .to_string_lossy()
-                    .eq_ignore_ascii_case("DreadFaction-work")
+                    .eq_ignore_ascii_case("EmberTeams-work")
             );
             assert_eq!(old.parent(), current.parent());
         }
@@ -385,7 +431,7 @@ mod tests {
         let work = named_dirs(DATA_DIR_NAME, Some("work")).expect("home directory");
         let as_default = |path: &std::path::Path| {
             path.to_string_lossy()
-                .replace("DreadFaction-work", "DreadFaction")
+                .replace("EmberTeams-work", "EmberTeams")
                 .replace("rustyteams-work", "rustyteams")
         };
         for (work, default) in [

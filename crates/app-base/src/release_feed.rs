@@ -18,7 +18,7 @@ use crate::updater::UpdatePaths;
 
 pub const FIRST_CHECK_DELAY: Duration = Duration::from_secs(60);
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-const RELEASES_URL: &str = "https://api.github.com/repos/tusivo/DreadFaction/releases?per_page=10";
+const RELEASES_URL: &str = "https://api.github.com/repos/tusivo/EmberTeams/releases?per_page=10";
 /// The release asset this platform installs, and the magic bytes it must start with.
 #[cfg(test)]
 fn asset_suffix_for(os: &str, arch: &str) -> &'static str {
@@ -134,7 +134,7 @@ pub fn is_newer(tag: &str, running_tag: &str) -> bool {
     )
 }
 
-const RELEASE_PAGE: &str = "https://github.com/tusivo/DreadFaction/releases/tag/";
+const RELEASE_PAGE: &str = "https://github.com/tusivo/EmberTeams/releases/tag/";
 
 /// The GitHub page for one tag. Installs that must not replace themselves open this.
 pub fn release_page_url(tag: &str) -> String {
@@ -380,10 +380,10 @@ mod tests {
 
     use super::*;
 
-    /// Published asset name drops the leading `v` (`dreadfaction-0.5.0-windows-amd64.exe`).
+    /// Published asset name drops the leading `v` (`emberteams-0.5.0-windows-amd64.exe`).
     fn asset_name(tag: &str) -> String {
         let version = tag.strip_prefix('v').unwrap_or(tag);
-        format!("dreadfaction-{version}{ASSET_SUFFIX}")
+        format!("emberteams-{version}{ASSET_SUFFIX}")
     }
 
     fn release(tag: &str, prerelease: bool) -> Release {
@@ -405,12 +405,10 @@ mod tests {
         assert_eq!(asset_suffix_for("windows", "aarch64"), "-windows-arm64.exe");
         assert_eq!(asset_suffix_for("windows", "x86_64"), "-windows-amd64.exe");
         assert!(
-            !"dreadfaction-0.5.0-windows-amd64.exe"
-                .ends_with(asset_suffix_for("windows", "aarch64"))
+            !"emberteams-0.5.0-windows-amd64.exe".ends_with(asset_suffix_for("windows", "aarch64"))
         );
         assert!(
-            "dreadfaction-0.5.0-windows-arm64.exe"
-                .ends_with(asset_suffix_for("windows", "aarch64"))
+            "emberteams-0.5.0-windows-arm64.exe".ends_with(asset_suffix_for("windows", "aarch64"))
         );
     }
 
@@ -473,7 +471,7 @@ mod tests {
     fn the_release_page_is_the_tag_url() {
         assert_eq!(
             release_page_url("v0.5.0"),
-            "https://github.com/tusivo/DreadFaction/releases/tag/v0.5.0"
+            "https://github.com/tusivo/EmberTeams/releases/tag/v0.5.0"
         );
     }
 
@@ -507,14 +505,14 @@ mod tests {
         let mut release = release("v0.5.0", false);
         let binary = release.assets.remove(0);
         let tarball = ReleaseAsset {
-            name: "dreadfaction-0.5.0-linux-amd64.tar.gz".to_owned(),
+            name: "emberteams-0.5.0-linux-amd64.tar.gz".to_owned(),
             ..binary.clone()
         };
         release.assets = vec![tarball.clone()];
         assert!(newest_update("v0.4.0", std::slice::from_ref(&release)).is_none());
         release.assets = vec![tarball, binary];
         let (_, asset) = newest_update("v0.4.0", std::slice::from_ref(&release)).unwrap();
-        assert_eq!(asset.name, "dreadfaction-0.5.0-linux-amd64");
+        assert_eq!(asset.name, "emberteams-0.5.0-linux-amd64");
     }
 
     #[test]

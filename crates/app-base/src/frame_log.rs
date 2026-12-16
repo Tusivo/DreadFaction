@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::*;
 
-const ENVIRONMENT_VARIABLE: &str = "DREADFACTION_FRAME_LOG";
+const ENVIRONMENT_VARIABLE: &str = "EMBERTEAMS_FRAME_LOG";
 const REPORT_INTERVAL: Duration = Duration::from_secs(1);
 
 struct FrameStatistics {

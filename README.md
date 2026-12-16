@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="crates/app/assets/icon/dreadfaction-256.png" alt="DreadFaction icon" width="112">
+<img src="crates/app/assets/icon/emberteams-256.png" alt="EmberTeams icon" width="112">
 
-# DreadFaction
+# EmberTeams
 
 A native Microsoft Teams chat client written in Rust, with one all-black AMOLED theme.
 
-[Download](https://github.com/tusivo/DreadFaction/releases/latest) ·
+[Download](https://github.com/tusivo/EmberTeams/releases/latest) ·
 [What it does](#what-it-does) ·
 [Shortcuts](#keyboard-shortcuts) ·
 [Build](#build)
@@ -71,21 +71,21 @@ Work and school accounts get all of the above. Personal Microsoft accounts get c
 - Pure black background, soft off-white text, a muted accent
 - **Settings → Chats → Message density**: *Comfy* gives roomy messages and a roomy chat list,
   *Compact* tightens both
-- Two app icons, *DreadFaction* and *Ember*, under **Settings → Appearance**
+- Two app icons, *EmberTeams* and *Ember*, under **Settings → Appearance**
 
 ## Get it
 
 You need Windows and the Microsoft Edge WebView2 runtime, which Windows 11 includes. The app
 uses it for signing in.
 
-There are two downloads on [Releases](https://github.com/tusivo/DreadFaction/releases/latest):
+There are two downloads on [Releases](https://github.com/tusivo/EmberTeams/releases/latest):
 
-- **Installer:** `DreadFaction-Setup-<version>.exe` installs for your user only, into
+- **Installer:** `EmberTeams-Setup-<version>.exe` installs for your user only, into
   `%LOCALAPPDATA%\Programs`, with no administrator prompt. It adds a Start menu entry and can be
   removed under **Settings → Apps**. Setup also offers an install for all users in Program
   Files, which asks for administrator permission. Remove an older copy in Program Files first
   (**Settings → Apps**), or you will have two. Your accounts and settings are kept.
-- **Portable:** `DreadFaction-<version>-windows-amd64.exe` runs from any folder you can write to.
+- **Portable:** `EmberTeams-<version>-windows-amd64.exe` runs from any folder you can write to.
 
 Windows may show a SmartScreen warning, because neither has a Windows code-signing
 certificate. Choose **More info**, then **Run anyway**.
@@ -93,7 +93,7 @@ certificate. Choose **More info**, then **Run anyway**.
 To try it without an account, start it with made-up data:
 
 ```powershell
-.\DreadFaction-<version>-windows-amd64.exe --demo
+.\EmberTeams-<version>-windows-amd64.exe --demo
 ```
 
 ## Updates
@@ -133,8 +133,8 @@ Press **Ctrl+.** in the app for the full list.
 
 ## Your data
 
-The app keeps its sign-in, cache and settings in `%APPDATA%\DreadFaction` and
-`%LOCALAPPDATA%\DreadFaction`.
+The app keeps its sign-in, cache and settings in `%APPDATA%\EmberTeams` and
+`%LOCALAPPDATA%\EmberTeams`.
 
 To remove the app, turn off **Auto-start** in Settings if you switched it on and quit the app
 from the tray. Then uninstall it under Windows **Settings → Apps**, or delete the portable exe.
@@ -179,5 +179,5 @@ workflow builds, signs with the `RELEASE_SIGNING_KEY` repository secret, tags an
 
 ## Credit
 
-DreadFaction is built on [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by
+EmberTeams is built on [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by
 Daniel Däschle, used under the MIT licence. See [LICENSE](LICENSE).

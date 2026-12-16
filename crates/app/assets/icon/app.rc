@@ -1,4 +1,4 @@
-1 ICON "dreadfaction.ico"
+1 ICON "emberteams.ico"
 
 1 VERSIONINFO
 FILEVERSION 1,0,1,0
@@ -8,8 +8,8 @@ PRODUCTVERSION 1,0,1,0
   {
     BLOCK "040904B0"
     {
-      VALUE "ProductName", "DreadFaction"
-      VALUE "FileDescription", "DreadFaction"
+      VALUE "ProductName", "EmberTeams"
+      VALUE "FileDescription", "EmberTeams"
       VALUE "FileVersion", "1.0.1.0"
       VALUE "ProductVersion", "1.0.1.0"
     }

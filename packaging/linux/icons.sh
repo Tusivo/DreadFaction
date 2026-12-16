@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the Linux hicolor theme icons in packaging/linux/hicolor from the app icon
-# (crates/app/assets/icon/dreadfaction-256.png, the one the app writes when it installs
-# itself, see AppIcon::DreadFaction in crates/app-base/src/appearance.rs).
+# (crates/app/assets/icon/emberteams-256.png, the one the app writes when it installs
+# itself, see AppIcon::EmberTeams in crates/app-base/src/appearance.rs).
 #
 # Needs ImageMagick (magick or convert). The outputs are committed, so packaging never
 # needs it.
@@ -9,9 +9,9 @@
 #   packaging/linux/icons.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SRC="$ROOT/crates/app/assets/icon/dreadfaction-256.png"
+SRC="$ROOT/crates/app/assets/icon/emberteams-256.png"
 OUT="$ROOT/packaging/linux/hicolor"
-NAME=dreadfaction
+NAME=emberteams
 
 if command -v magick >/dev/null; then IM=(magick); elif command -v convert >/dev/null; then IM=(convert); else
   echo "error: ImageMagick not found (apt install imagemagick)" >&2

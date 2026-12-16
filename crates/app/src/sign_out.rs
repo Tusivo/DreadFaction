@@ -432,10 +432,10 @@ mod tests {
             .collect();
         let mut expected = Vec::new();
         for name in [
-            "dreadfaction-chrome",
-            "dreadfaction-firefox",
-            "dreadfaction-chrome-personal",
-            "dreadfaction-firefox-personal",
+            "emberteams-chrome",
+            "emberteams-firefox",
+            "emberteams-chrome-personal",
+            "emberteams-firefox-personal",
         ] {
             expected.extend([
                 format!("/data/{name}"),

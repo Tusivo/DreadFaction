@@ -9,7 +9,7 @@ pub const CALL_DUMPS_DIR: &str = "call-dumps";
 pub const CRASH_LOG_FILE: &str = "crash.log";
 
 /// Upstream tracker — fork mirror has Issues disabled.
-pub const GITHUB_ISSUES_NEW: &str = "https://github.com/tusivo/DreadFaction/issues/new";
+pub const GITHUB_ISSUES_NEW: &str = "https://github.com/tusivo/EmberTeams/issues/new";
 
 /// Runtime facts for Help, `client.md`, clipboard, and issue drafts. English keys only.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -160,7 +160,7 @@ fn timezone_name() -> String {
         .unwrap_or_else(|| format!("{}", chrono::Local::now().offset()))
 }
 
-/// OS local application data root for `DreadFaction`, or `DreadFaction-<account>` for a named
+/// OS local application data root for `EmberTeams`, or `EmberTeams-<account>` for a named
 /// account (`ms-teams-linux` until its folder could move, see `store::account`).
 pub fn local_data_dir() -> Option<PathBuf> {
     store::account::project_dirs().map(|directories| directories.data_local_dir().to_path_buf())
@@ -389,7 +389,7 @@ pub fn install_panic_diagnostics_hook() {
 }
 
 pub fn readme_text() -> &'static str {
-    "Attach the files in this folder to a GitHub issue on tusivo/DreadFaction.\n\
+    "Attach the files in this folder to a GitHub issue on tusivo/EmberTeams.\n\
      The app store, cookies, and tokens are not included.\n"
 }
 

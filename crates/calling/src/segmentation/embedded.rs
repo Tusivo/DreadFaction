@@ -21,7 +21,7 @@ pub fn onnxruntime_path() -> Option<PathBuf> {
         .ok()?;
     // Beside the exe for a portable copy; an installed one may not write there.
     write_to(&beside, &name, &library).or_else(|| {
-        let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("DreadFaction");
+        let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("EmberTeams");
         let fallback = folder.join("runtime").join(&name);
         if fallback.exists() {
             return Some(fallback);

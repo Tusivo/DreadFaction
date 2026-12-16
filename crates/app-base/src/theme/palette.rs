@@ -1,4 +1,4 @@
-//! The DreadFaction themes. The default is pure black for OLED panels, with soft off-white text so
+//! The EmberTeams themes. The default is pure black for OLED panels, with soft off-white text so
 //! nothing glares and a single muted accent. A light theme, a choice of accent colors and softer
 //! surfaces are built from it, and can be changed while the app runs.
 

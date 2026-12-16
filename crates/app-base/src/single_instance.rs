@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn second_claim_forwards_and_stale_socket_is_reclaimed() {
-        let name = format!("dreadfaction-test-{}", std::process::id());
+        let name = format!("emberteams-test-{}", std::process::id());
         assert_eq!(
             claim(&name, false, "join https://example/meet"),
             Claim::Primary
@@ -259,7 +259,7 @@ mod tests {
         }
         assert_eq!(claim(&stale_name, false, ""), Claim::Primary);
         assert_eq!(
-            claim("missing-directory/dreadfaction", false, ""),
+            claim("missing-directory/emberteams", false, ""),
             Claim::Primary
         );
         assert!(take_commands().is_empty());

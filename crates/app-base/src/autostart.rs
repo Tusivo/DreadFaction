@@ -4,7 +4,7 @@ use std::path::Path;
 pub const AUTOSTART_FLAG: &str = "--autostart";
 const BACKGROUND_META_KEY: &str = "startup.open_in_background";
 #[cfg(any(not(windows), test))]
-const ENTRY_ID: &str = "dreadfaction";
+const ENTRY_ID: &str = "emberteams";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct StartupSettings {
@@ -30,6 +30,16 @@ impl StartupSettings {
 
     pub fn starts_hidden(&self, launched_by_autostart: bool) -> bool {
         launched_by_autostart && self.auto_start && self.open_in_background
+    }
+}
+
+/// Re-registers an autostart entry made under the product's earlier name.
+#[cfg(windows)]
+pub fn adopt_legacy_entry() {
+    let name = crate::app_name();
+    let legacy = name.replacen(crate::APP_NAME, "DreadFaction", 1);
+    if is_enabled(&legacy) && set_enabled(&name, true).is_ok() {
+        let _ = set_enabled(&legacy, false);
     }
 }
 
@@ -207,10 +217,10 @@ mod tests {
             command,
             format!("\"/opt/rusty teams/teams\" {AUTOSTART_FLAG}")
         );
-        let entry = desktop_entry("DreadFaction", Path::new("/opt/teams"));
+        let entry = desktop_entry("EmberTeams", Path::new("/opt/teams"));
         assert!(entry.starts_with("[Desktop Entry]\n"));
         assert!(entry.contains(&format!("Exec=\"/opt/teams\" {AUTOSTART_FLAG}\n")));
-        assert!(entry.contains("Name=DreadFaction\n"));
+        assert!(entry.contains("Name=EmberTeams\n"));
     }
 
     #[test]
@@ -220,23 +230,23 @@ mod tests {
             command_with(Path::new("/opt/teams"), &account),
             format!("\"/opt/teams\" --account work {AUTOSTART_FLAG}")
         );
-        assert_eq!(entry_file_name(None), "dreadfaction.desktop");
-        assert_eq!(entry_file_name(Some("work")), "dreadfaction-work.desktop");
+        assert_eq!(entry_file_name(None), "emberteams.desktop");
+        assert_eq!(entry_file_name(Some("work")), "emberteams-work.desktop");
     }
 
     #[test]
     fn a_nix_install_starts_by_name_so_an_update_keeps_the_entry_working() {
         let store_path =
-            Path::new("/nix/store/0c9yrd3m1s3jvw0fsgnmj4bz4ga7bykq-dreadfaction-0.7.0/bin/teams");
-        let entry = desktop_entry("DreadFaction", &stable_executable(store_path.to_path_buf()));
+            Path::new("/nix/store/0c9yrd3m1s3jvw0fsgnmj4bz4ga7bykq-emberteams-0.7.0/bin/teams");
+        let entry = desktop_entry("EmberTeams", &stable_executable(store_path.to_path_buf()));
         assert!(entry.contains(&format!("Exec=\"teams\" {AUTOSTART_FLAG}\n")));
         assert_eq!(
             stable_executable("/usr/bin/teams".into()),
             Path::new("/usr/bin/teams")
         );
         assert_eq!(
-            stable_executable("/home/a/.local/share/dreadfaction/teams".into()),
-            Path::new("/home/a/.local/share/dreadfaction/teams")
+            stable_executable("/home/a/.local/share/emberteams/teams".into()),
+            Path::new("/home/a/.local/share/emberteams/teams")
         );
     }
 

@@ -12,9 +12,9 @@ pub const POLL_INTERVAL: Duration = Duration::from_secs(15);
 
 const UPDATE_DIRECTORY: &str = "update";
 #[cfg(windows)]
-const EXE_NAME: &str = "DreadFaction.exe";
+const EXE_NAME: &str = "EmberTeams.exe";
 #[cfg(windows)]
-const OLD_EXE_NAME: &str = "DreadFaction.old.exe";
+const OLD_EXE_NAME: &str = "EmberTeams.old.exe";
 #[cfg(not(windows))]
 const EXE_NAME: &str = "teams";
 #[cfg(not(windows))]
@@ -23,7 +23,16 @@ const PDB_NAME: &str = "teams.pdb";
 const VERSION_FILE_NAME: &str = "version.txt";
 /// Argument of the elevated copy that puts a downloaded update into an installed app.
 pub const APPLY_UPDATE_FLAG: &str = "--apply-update";
-pub const RELAUNCH_ENV: &str = "DREADFACTION_RELAUNCH";
+pub const RELAUNCH_ENV: &str = "EMBERTEAMS_RELAUNCH";
+/// What a copy from before the rename sets when it restarts into an update.
+const LEGACY_RELAUNCH_ENV: &str = "DREADFACTION_RELAUNCH";
+
+/// The process id the previous copy handed over, if this start replaces it.
+pub fn relaunch_value() -> Option<String> {
+    std::env::var(RELAUNCH_ENV)
+        .or_else(|_| std::env::var(LEGACY_RELAUNCH_ENV))
+        .ok()
+}
 const CLEANUP_ATTEMPTS: u32 = 30;
 const CLEANUP_INTERVAL: Duration = Duration::from_secs(1);
 const QUIT_GRACE: Duration = Duration::from_secs(3);
@@ -232,11 +241,15 @@ pub fn roll_back(files: &dyn FileSystem, completed: &[FileOperation]) {
     }
 }
 
-const DISABLE_VARIABLE: &str = "DREADFACTION_DISABLE_UPDATES";
+const DISABLE_VARIABLE: &str = "EMBERTEAMS_DISABLE_UPDATES";
+/// Still honored, so that an IT department's setting survives the rename.
+const LEGACY_DISABLE_VARIABLE: &str = "DREADFACTION_DISABLE_UPDATES";
 
 /// Set by IT to keep the installed version: no release checks, no downloads, no swaps.
 pub fn updates_disabled() -> bool {
-    std::env::var_os(DISABLE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+    [DISABLE_VARIABLE, LEGACY_DISABLE_VARIABLE]
+        .into_iter()
+        .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty() && value != "0"))
 }
 
 pub fn check(paths: &UpdatePaths) -> bool {
@@ -493,7 +506,7 @@ mod platform {
 }
 
 /// Whether this build may replace itself from GitHub releases. On Linux only the copy
-/// installed in `~/.local/share/dreadfaction` updates; a binary run from a
+/// installed in `~/.local/share/emberteams` updates; a binary run from a
 /// build folder or a package location is left alone. macOS ships a `.app` and does not
 /// swap its Mach-O in place.
 pub fn self_update_allowed() -> bool {
@@ -525,6 +538,9 @@ pub fn clean_up_old_binary() {
     let Some(paths) = current_paths() else {
         return;
     };
+    // Left by the last update a copy from before the rename installed.
+    #[cfg(windows)]
+    let _ = std::fs::remove_file(paths.old_exe.with_file_name("DreadFaction.old.exe"));
     if !paths.old_exe.exists() {
         return;
     }

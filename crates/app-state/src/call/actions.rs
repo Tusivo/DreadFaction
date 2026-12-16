@@ -61,7 +61,7 @@ pub(crate) fn default_report_directory() -> PathBuf {
 
 #[cfg(test)]
 pub(crate) fn default_report_directory() -> PathBuf {
-    std::env::temp_dir().join("dreadfaction-test-call-reports")
+    std::env::temp_dir().join("emberteams-test-call-reports")
 }
 
 /// Books writes of one call report and hands them to its writer task.

@@ -49,7 +49,7 @@ if ($appExit -ne 0) { throw "app build failed with exit code $appExit" }
 $version = ($metadata.packages | Where-Object { $_.name -eq 'app' } | Select-Object -First 1).version
 $dist = Join-Path $root 'target\dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
-$exe = Join-Path $dist "DreadFaction-$version-windows-amd64.exe"
+$exe = Join-Path $dist "EmberTeams-$version-windows-amd64.exe"
 Copy-Item -Force (Join-Path $root 'target\release\teams.exe') $exe
 Get-Item $exe | Select-Object FullName, Length
 

@@ -31,7 +31,7 @@ common:
   quit: Encerrar
 notice:
   generic_detail: "Algo deu errado: %{detail}"
-  refused_org_no_sign_in: "%{name} solicita um login que o DreadFaction ainda não consegue exibir aqui, então sua organização inicial está aberta"
+  refused_org_no_sign_in: "%{name} solicita um login que o EmberTeams ainda não consegue exibir aqui, então sua organização inicial está aberta"
   refused_org: "O login em %{name} não foi concluído, então sua organização inicial está aberta. Mude para %{name} novamente para tentar de novo."
   personal_reaction_unavailable: "Ainda não disponível no Teams Free pessoal: reação não enviada"
   personal_delete_unavailable: "Ainda não disponível no Teams Free pessoal: mensagem não excluída"
@@ -83,7 +83,7 @@ settings:
     create_bundle_detail: Diagnósticos higienizados e relatórios de chamada recentes neste computador
     create_bundle_button: Criar
     open_issue: Issue no GitHub
-    open_issue_detail: Abre tusivo/DreadFaction com um rascunho preenchido
+    open_issue_detail: Abre tusivo/EmberTeams com um rascunho preenchido
     open_issue_button: Abrir
     copy_summary: Resumo do cliente
     copy_summary_detail: Copia o mesmo bloco em inglês usado na issue
@@ -139,7 +139,7 @@ settings:
     sign_in_cancelled: O login do Google foi cancelado.
     picker_connect_hint: Conecte o Google em Configurações › Calendário
   general:
-    auto_start: "Iniciar o DreadFaction automaticamente"
+    auto_start: "Iniciar o EmberTeams automaticamente"
     open_in_background: Abrir aplicativo em segundo plano
     reopen_last_view: "Continuar de onde parou"
     reopen_last_view_detail: "Abre o último chat, canal ou visualização ao iniciar o aplicativo. Desativado inicia no Chat. Vale apenas para esta organização"
@@ -195,7 +195,7 @@ settings:
     app_icon_detail: "Mostrado na barra de título, barra de tarefas e bandeja"
     language:
       title: Idioma
-      detail: Idioma do DreadFaction e dos controles
+      detail: Idioma do EmberTeams e dos controles
       follow_system: Seguir o sistema
     region:
       title: Região
@@ -289,8 +289,8 @@ notify:
   join: Entrar
   snooze: Adiar
 install:
-  title: Instalar o DreadFaction?
-  body: "Colocar o DreadFaction em %{folder} e adicioná-lo ao menu de aplicativos?"
+  title: Instalar o EmberTeams?
+  body: "Colocar o EmberTeams em %{folder} e adicioná-lo ao menu de aplicativos?"
   move: Instalar
   not_now: Agora não
   dont_ask: "Não perguntar novamente"
@@ -300,7 +300,7 @@ install:
   menu_title: Menu de aplicativos
   installed_detail: "Instalado em %{folder}"
   other_copy_detail: "Outra versão está instalada em %{folder}"
-  not_installed_detail: Não instalado. Instalar coloca o DreadFaction no menu de aplicativos
+  not_installed_detail: Não instalado. Instalar coloca o EmberTeams no menu de aplicativos
   replace: Substituir por esta versão
   remove: Remover
   ask_on_start: Perguntar se deseja instalar ao iniciar
@@ -313,16 +313,16 @@ install:
   auto_updates: "Atualizações automáticas"
   auto_updates_detail: "Procura novas versões e oferece a instalação"
   update_available_title: Atualização disponível
-  update_available_body: "O DreadFaction %{version} está disponível. Você tem a %{current}."
+  update_available_body: "O EmberTeams %{version} está disponível. Você tem a %{current}."
   update_now: Atualizar
   update_downloading: "Baixando %{version}... %{percent}%"
   hide: Ocultar
   update_ready_title: Atualização pronta
-  update_ready_body: "%{version} foi baixada. Reinicie o DreadFaction para concluir a atualização."
+  update_ready_body: "%{version} foi baixada. Reinicie o EmberTeams para concluir a atualização."
   later: Mais tarde
   restart_now: Reiniciar agora
   open_release: Abrir release
-  up_to_date: O DreadFaction está atualizado
+  up_to_date: O EmberTeams está atualizado
   update_failed: "Falha ao atualizar: %{detail}"
 calls:
   notice:
@@ -594,7 +594,7 @@ calendar:
 auth:
   sign_in: Entrar
   splash:
-    starting: Iniciando o DreadFaction
+    starting: Iniciando o EmberTeams
     signing_in: Entrando
     opening_browser: Abrindo o navegador para entrar…
     awaiting_browser: Entre no Teams na janela do navegador que foi aberta

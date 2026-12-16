@@ -10,10 +10,10 @@ pub const CONTEXT_FILE: &str = "account-context.json";
 /// One-shot flag written by «switch account». Without it the Work browser profile from the
 /// previous sign-in is detected on the next cold start and the email prompt never appears.
 const SKIP_PROFILE_DETECTION_FILE: &str = "switch-account-skip-profile-detection";
-const WORK_CHROME_PROFILE: &str = "dreadfaction-chrome";
-const WORK_FIREFOX_PROFILE: &str = "dreadfaction-firefox";
-const PERSONAL_CHROME_PROFILE: &str = "dreadfaction-chrome-personal";
-const PERSONAL_FIREFOX_PROFILE: &str = "dreadfaction-firefox-personal";
+const WORK_CHROME_PROFILE: &str = "emberteams-chrome";
+const WORK_FIREFOX_PROFILE: &str = "emberteams-firefox";
+const PERSONAL_CHROME_PROFILE: &str = "emberteams-chrome-personal";
+const PERSONAL_FIREFOX_PROFILE: &str = "emberteams-firefox-personal";
 /// Windows has no managed Chromium profile: a WebView2 user data folder marks a Work install
 /// from before the email-prompt cold start. Must match `WEBVIEW_FOLDER` in `crates/app`.
 #[cfg(windows)]
@@ -21,7 +21,7 @@ const WORK_WEBVIEW_FOLDER: &str = "WebView2";
 
 /// The on-disk traces that say "this machine ran the work path before the email prompt".
 /// Linux and macOS keep one managed profile per browser engine, and a Firefox-only install
-/// (`dreadfaction-firefox`) is as much an existing work install as a Chromium one. The names
+/// (`emberteams-firefox`) is as much an existing work install as a Chromium one. The names
 /// carry the `--account` scope like the profiles the browser opens, so one account never
 /// detects another's install (and the default account keeps the unscoped names).
 #[cfg(windows)]
@@ -391,7 +391,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let context_path = temp.path().join("state").join(CONTEXT_FILE);
         let profile_root = temp.path().join("profiles");
-        std::fs::create_dir_all(profile_root.join("dreadfaction-chrome-work")).unwrap();
+        std::fs::create_dir_all(profile_root.join("emberteams-chrome-work")).unwrap();
 
         let detected = load_or_detect_existing_in(&context_path, Some(&profile_root), Some("work"));
         assert_eq!(

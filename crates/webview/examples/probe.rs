@@ -27,7 +27,7 @@ async fn main() {
     let transport = webview::start(webview::HostConfig {
         user_data_folder: folder,
         os_sso: true,
-        window_title: "DreadFaction probe - Sign in".into(),
+        window_title: "EmberTeams probe - Sign in".into(),
         log: |line| println!("{line}"),
         apps: &session::App::ALL,
     });

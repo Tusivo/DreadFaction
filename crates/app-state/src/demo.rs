@@ -606,7 +606,7 @@ pub fn new_chat(
 }
 
 fn image_directory() -> PathBuf {
-    std::env::temp_dir().join("dreadfaction-demo")
+    std::env::temp_dir().join("emberteams-demo")
 }
 
 pub fn search_gifs(query: &str) -> Vec<Gif> {

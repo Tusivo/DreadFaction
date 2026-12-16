@@ -8,7 +8,7 @@ use crate::pins::DEFAULT_REGION;
 pub const DEFAULT_MT_REGION: &str = "emea";
 pub const FALLBACK_INVOKE_REGION: &str = "de";
 const SPACES_SCOPE: &str = "user_impersonation";
-const TOKEN_PLACEHOLDER: &str = "@@dreadfaction-user-aad-token@@";
+const TOKEN_PLACEHOLDER: &str = "@@emberteams-user-aad-token@@";
 const BOT_MRI_PREFIX: &str = "28:";
 const CARD_MESSAGE_TYPE: &str = "RichText/Media_Card";
 const ADAPTIVE_CARD_TYPE: &str = "application/vnd.microsoft.card.adaptive";

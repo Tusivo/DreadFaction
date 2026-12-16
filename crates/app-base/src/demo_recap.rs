@@ -106,4 +106,4 @@ pub fn attendance(now: DateTime<Utc>) -> Attendance {
     ])
 }
 
-pub const DEMO_FILE_BYTES: &[u8] = b"DreadFaction demo file\n";
+pub const DEMO_FILE_BYTES: &[u8] = b"EmberTeams demo file\n";

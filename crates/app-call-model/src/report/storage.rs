@@ -16,7 +16,7 @@ pub struct SavedReport {
 
 #[cfg(test)]
 pub fn report_directory() -> PathBuf {
-    std::env::temp_dir().join("dreadfaction-test-call-reports")
+    std::env::temp_dir().join("emberteams-test-call-reports")
 }
 
 #[cfg(not(test))]

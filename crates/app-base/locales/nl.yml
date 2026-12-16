@@ -30,7 +30,7 @@ common:
   quit: Afsluiten
 notice:
   generic_detail: "Er is iets misgegaan: %{detail}"
-  refused_org_no_sign_in: "%{name} vraagt een aanmelding die DreadFaction hier nog niet kan tonen, daarom is je thuisorganisatie geopend"
+  refused_org_no_sign_in: "%{name} vraagt een aanmelding die EmberTeams hier nog niet kan tonen, daarom is je thuisorganisatie geopend"
   refused_org: "Aanmelden bij %{name} is niet afgerond, daarom is je thuisorganisatie geopend. Schakel opnieuw naar %{name} om het nog eens te proberen."
 settings:
   search:
@@ -74,7 +74,7 @@ settings:
     create_bundle_detail: Opgeschoonde diagnostiek en recente gespreksrapporten op deze computer
     create_bundle_button: Maken
     open_issue: GitHub-issue
-    open_issue_detail: Opent tusivo/DreadFaction met een vooraf ingevuld concept
+    open_issue_detail: Opent tusivo/EmberTeams met een vooraf ingevuld concept
     open_issue_button: Openen
     copy_summary: Clientoverzicht
     copy_summary_detail: Kopieer hetzelfde Engelse blok dat in de issue wordt gebruikt
@@ -128,7 +128,7 @@ settings:
     sign_in_cancelled: Google-aanmelding is geannuleerd.
     picker_connect_hint: Verbind Google in Instellingen › Agenda
   general:
-    auto_start: "DreadFaction automatisch starten"
+    auto_start: "EmberTeams automatisch starten"
     open_in_background: Toepassing op de achtergrond openen
     reopen_last_view: "Verdergaan waar je gebleven was"
     reopen_last_view_detail: "Opent bij het starten de laatste chat, het laatste kanaal of de laatste weergave. Uit start in Chat. Geldt alleen voor deze organisatie"
@@ -182,7 +182,7 @@ settings:
     app_icon_detail: Zichtbaar in de titelbalk, de taakbalk en het systeemvak
     language:
       title: Taal
-      detail: Taal voor DreadFaction en de besturingselementen
+      detail: Taal voor EmberTeams en de besturingselementen
       follow_system: Systeem volgen
     region:
       title: Regio
@@ -276,8 +276,8 @@ notify:
   join: Deelnemen
   snooze: Sluimeren
 install:
-  title: DreadFaction installeren?
-  body: "DreadFaction in %{folder} plaatsen en aan het toepassingsmenu toevoegen?"
+  title: EmberTeams installeren?
+  body: "EmberTeams in %{folder} plaatsen en aan het toepassingsmenu toevoegen?"
   move: Installeren
   not_now: Niet nu
   dont_ask: Niet opnieuw vragen
@@ -287,7 +287,7 @@ install:
   menu_title: Toepassingsmenu
   installed_detail: "Geïnstalleerd in %{folder}"
   other_copy_detail: "Er is een andere versie geïnstalleerd in %{folder}"
-  not_installed_detail: Niet geïnstalleerd. Installeren zet DreadFaction in het toepassingsmenu
+  not_installed_detail: Niet geïnstalleerd. Installeren zet EmberTeams in het toepassingsmenu
   replace: Vervangen door deze versie
   remove: Verwijderen
   ask_on_start: Vragen om te installeren bij het starten
@@ -300,16 +300,16 @@ install:
   auto_updates: "Automatische updates"
   auto_updates_detail: "Zoekt naar nieuwe versies en biedt aan ze te installeren"
   update_available_title: Update beschikbaar
-  update_available_body: "DreadFaction %{version} is beschikbaar. Jij hebt %{current}."
+  update_available_body: "EmberTeams %{version} is beschikbaar. Jij hebt %{current}."
   update_now: Bijwerken
   update_downloading: "%{version} downloaden... %{percent}%"
   hide: Verbergen
   update_ready_title: Update gereed
-  update_ready_body: "%{version} is gedownload. Start DreadFaction opnieuw om de update te voltooien."
+  update_ready_body: "%{version} is gedownload. Start EmberTeams opnieuw om de update te voltooien."
   later: Later
   restart_now: Nu opnieuw starten
   open_release: Versie openen
-  up_to_date: DreadFaction is bijgewerkt
+  up_to_date: EmberTeams is bijgewerkt
   update_failed: "Bijwerken is mislukt: %{detail}"
 calls:
   notice:
@@ -575,7 +575,7 @@ calendar:
 auth:
   sign_in: Aanmelden
   splash:
-    starting: DreadFaction starten
+    starting: EmberTeams starten
     signing_in: Bezig met aanmelden
     opening_browser: Browser openen om aan te melden…
     awaiting_browser: Meld je aan bij Teams in het browservenster dat is geopend

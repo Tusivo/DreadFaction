@@ -76,7 +76,7 @@ fn follow(stop: &AtomicBool, sender: &UnboundedSender<Reading>, last: &mut Optio
     let Some(mut mainloop) = Mainloop::new() else {
         return;
     };
-    let Some(mut context) = Context::new(&mainloop, "dreadfaction-mic-mute") else {
+    let Some(mut context) = Context::new(&mainloop, "emberteams-mic-mute") else {
         return;
     };
     if context.connect(None, FlagSet::NOAUTOSPAWN, None).is_err() {

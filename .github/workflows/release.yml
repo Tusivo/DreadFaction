@@ -80,7 +80,7 @@ jobs:
           # A cache can carry an older release's files.
           if (Test-Path target/dist) { Remove-Item -Recurse -Force target/dist }
           ./scripts/build-windows.ps1
-          foreach ($file in "DreadFaction-$env:VERSION-windows-amd64.exe", "DreadFaction-Setup-$env:VERSION.exe") {
+          foreach ($file in "EmberTeams-$env:VERSION-windows-amd64.exe", "EmberTeams-Setup-$env:VERSION.exe") {
             if (-not (Test-Path "target/dist/$file")) { throw "$file was not built" }
           }
 
@@ -104,4 +104,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.version.outputs.number }}
-        run: gh release create "$TAG" target/dist/* --target "$GITHUB_SHA" --title "DreadFaction $TAG" --generate-notes --notes "DreadFaction is a fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle, used under the MIT licence."
+        run: gh release create "$TAG" target/dist/* --target "$GITHUB_SHA" --title "EmberTeams $TAG" --generate-notes --notes "EmberTeams is a fork of [Rusty Teams](https://github.com/danieldaeschle/rusty-teams) by Daniel Däschle, used under the MIT licence."

@@ -30,7 +30,7 @@ common:
   quit: Salir
 notice:
   generic_detail: "Algo ha ido mal: %{detail}"
-  refused_org_no_sign_in: "%{name} pide un inicio de sesión que DreadFaction aún no puede mostrar aquí, así que tu organización principal está abierta"
+  refused_org_no_sign_in: "%{name} pide un inicio de sesión que EmberTeams aún no puede mostrar aquí, así que tu organización principal está abierta"
   refused_org: "El inicio de sesión en %{name} no ha terminado, así que tu organización principal está abierta. Cambia otra vez a %{name} para reintentarlo."
 settings:
   search:
@@ -74,7 +74,7 @@ settings:
     create_bundle_detail: Diagnósticos depurados e informes de llamadas recientes en este equipo
     create_bundle_button: Crear
     open_issue: Incidencia de GitHub
-    open_issue_detail: Abre tusivo/DreadFaction con un borrador rellenado
+    open_issue_detail: Abre tusivo/EmberTeams con un borrador rellenado
     open_issue_button: Abrir
     copy_summary: Resumen del cliente
     copy_summary_detail: Copia el mismo bloque en inglés que se usa en la incidencia
@@ -128,7 +128,7 @@ settings:
     sign_in_cancelled: Se ha cancelado el inicio de sesión de Google.
     picker_connect_hint: Conecta Google en Configuración › Calendario
   general:
-    auto_start: "Iniciar DreadFaction automáticamente"
+    auto_start: "Iniciar EmberTeams automáticamente"
     open_in_background: Abrir la aplicación en segundo plano
     reopen_last_view: "Continuar donde lo dejaste"
     reopen_last_view_detail: "Abre el último chat, canal o vista al iniciar la aplicación. Si se desactiva, se inicia en Chat. Se aplica solo a esta organización"
@@ -182,7 +182,7 @@ settings:
     app_icon_detail: Se muestra en la barra de título, la barra de tareas y la bandeja
     language:
       title: Idioma
-      detail: Idioma de DreadFaction y de los controles
+      detail: Idioma de EmberTeams y de los controles
       follow_system: Seguir el sistema
     region:
       title: Región
@@ -276,8 +276,8 @@ notify:
   join: Unirse
   snooze: Posponer
 install:
-  title: ¿Instalar DreadFaction?
-  body: "¿Colocar DreadFaction en %{folder} y añadirlo al menú de aplicaciones?"
+  title: ¿Instalar EmberTeams?
+  body: "¿Colocar EmberTeams en %{folder} y añadirlo al menú de aplicaciones?"
   move: Instalar
   not_now: Ahora no
   dont_ask: No volver a preguntar
@@ -287,7 +287,7 @@ install:
   menu_title: Menú de aplicaciones
   installed_detail: "Instalado en %{folder}"
   other_copy_detail: "Hay otra compilación instalada en %{folder}"
-  not_installed_detail: No instalado. Instalar coloca DreadFaction en el menú de aplicaciones
+  not_installed_detail: No instalado. Instalar coloca EmberTeams en el menú de aplicaciones
   replace: Sustituir por esta compilación
   remove: Quitar
   ask_on_start: Preguntar si se instala al iniciar
@@ -300,16 +300,16 @@ install:
   auto_updates: "Actualizaciones automáticas"
   auto_updates_detail: "Busca versiones nuevas y ofrece instalarlas"
   update_available_title: Actualización disponible
-  update_available_body: "DreadFaction %{version} está disponible. Tienes %{current}."
+  update_available_body: "EmberTeams %{version} está disponible. Tienes %{current}."
   update_now: Actualizar
   update_downloading: "Descargando %{version}... %{percent}%"
   hide: Ocultar
   update_ready_title: Actualización lista
-  update_ready_body: "%{version} se ha descargado. Reinicia DreadFaction para terminar la actualización."
+  update_ready_body: "%{version} se ha descargado. Reinicia EmberTeams para terminar la actualización."
   later: Más tarde
   restart_now: Reiniciar ahora
   open_release: Abrir la versión
-  up_to_date: DreadFaction está actualizado
+  up_to_date: EmberTeams está actualizado
   update_failed: "La actualización ha fallado: %{detail}"
 calls:
   notice:
@@ -575,7 +575,7 @@ calendar:
 auth:
   sign_in: Iniciar sesión
   splash:
-    starting: Iniciando DreadFaction
+    starting: Iniciando EmberTeams
     signing_in: Iniciando sesión
     opening_browser: Abriendo el navegador para iniciar sesión…
     awaiting_browser: Inicia sesión en Teams en la ventana del navegador que se ha abierto

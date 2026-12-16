@@ -31,7 +31,7 @@ common:
   quit: Quit
 notice:
   generic_detail: "Something went wrong: %{detail}"
-  refused_org_no_sign_in: "%{name} asks for a sign-in that DreadFaction cannot show here yet, so your home organization is open"
+  refused_org_no_sign_in: "%{name} asks for a sign-in that EmberTeams cannot show here yet, so your home organization is open"
   refused_org: "Sign-in to %{name} did not finish, so your home organization is open. Switch to %{name} again to retry."
   personal_reaction_unavailable: "Not available on personal Teams Free yet: reaction not sent"
   personal_delete_unavailable: "Not available on personal Teams Free yet: message not deleted"
@@ -83,7 +83,7 @@ settings:
     create_bundle_detail: Scrubbed diagnostics and recent call reports on this computer
     create_bundle_button: Create
     open_issue: GitHub issue
-    open_issue_detail: Opens tusivo/DreadFaction with a pre-filled draft
+    open_issue_detail: Opens tusivo/EmberTeams with a pre-filled draft
     open_issue_button: Open
     copy_summary: Client summary
     copy_summary_detail: Copy the same English block used in the issue
@@ -140,7 +140,7 @@ settings:
     sign_in_cancelled: Google sign-in was cancelled.
     picker_connect_hint: Connect Google in Settings › Calendar
   general:
-    auto_start: "Auto-start DreadFaction"
+    auto_start: "Auto-start EmberTeams"
     open_in_background: Open application in background
     reopen_last_view: "Reopen where you left off"
     reopen_last_view_detail: "Opens the last chat, channel or view when the app starts. Off starts on Chat. Applies to this organization only"
@@ -214,7 +214,7 @@ settings:
     app_icon_detail: "Shown in the title bar, taskbar and tray"
     language:
       title: Language
-      detail: Language for DreadFaction and controls
+      detail: Language for EmberTeams and controls
       follow_system: Follow system
     region:
       title: Region
@@ -321,8 +321,8 @@ notify:
   hide_all: Hide all
   more_waiting: "%{count} more waiting"
 install:
-  title: Install DreadFaction?
-  body: "Put DreadFaction into %{folder} and add it to the application menu?"
+  title: Install EmberTeams?
+  body: "Put EmberTeams into %{folder} and add it to the application menu?"
   move: Install
   not_now: Not now
   dont_ask: "Don't ask again"
@@ -332,7 +332,7 @@ install:
   menu_title: Application menu
   installed_detail: "Installed in %{folder}"
   other_copy_detail: "Another build is installed in %{folder}"
-  not_installed_detail: Not installed. Install puts DreadFaction into the application menu
+  not_installed_detail: Not installed. Install puts EmberTeams into the application menu
   replace: Replace with this build
   remove: Remove
   ask_on_start: Ask to install on start
@@ -345,16 +345,16 @@ install:
   auto_updates: "Automatic updates"
   auto_updates_detail: "Looks for new releases and offers to install them"
   update_available_title: Update available
-  update_available_body: "DreadFaction %{version} is available. You have %{current}."
+  update_available_body: "EmberTeams %{version} is available. You have %{current}."
   update_now: Update
   update_downloading: "Downloading %{version}... %{percent}%"
   hide: Hide
   update_ready_title: Update ready
-  update_ready_body: "%{version} is downloaded. Restart DreadFaction to finish the update."
+  update_ready_body: "%{version} is downloaded. Restart EmberTeams to finish the update."
   later: Later
   restart_now: Restart now
   open_release: Open release
-  up_to_date: DreadFaction is up to date
+  up_to_date: EmberTeams is up to date
   update_failed: "Update failed: %{detail}"
 calls:
   notice:
@@ -626,7 +626,7 @@ calendar:
 auth:
   sign_in: Sign in
   splash:
-    starting: Starting DreadFaction
+    starting: Starting EmberTeams
     signing_in: Signing in
     opening_browser: Opening the browser for sign-in…
     awaiting_browser: Sign in to Teams in the browser window that opened

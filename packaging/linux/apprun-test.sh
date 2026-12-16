@@ -7,13 +7,13 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_ID=dreadfaction
+APP_ID=emberteams
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 # Fake AppDir with the real AppRun, .desktop template, icons, and a stub binary.
-APPDIR="$TMP/DreadFaction.AppDir"
+APPDIR="$TMP/EmberTeams.AppDir"
 mkdir -p "$APPDIR/usr/bin"
 install -Dm755 "$HERE/AppRun" "$APPDIR/AppRun"
 install -Dm644 "$HERE/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
@@ -27,7 +27,7 @@ APPIMAGE="$TMP/rusty teams test.AppImage" # spaces on purpose: Exec must stay qu
 export APPIMAGE
 export HOME="$TMP/home"
 export XDG_DATA_HOME="$HOME/.local/share"
-unset DESKTOPINTEGRATION DREADFACTION_NO_DESKTOP_INTEGRATION
+unset DESKTOPINTEGRATION EMBERTEAMS_NO_DESKTOP_INTEGRATION
 mkdir -p "$HOME"
 
 fail() {
@@ -126,7 +126,7 @@ for invalid in empty garbage missing-exec; do
   case "$invalid" in
     empty) : >"$baseline" ;;
     garbage) printf 'not a desktop entry\n' >"$baseline" ;;
-    missing-exec) printf '[Desktop Entry]\nType=Application\nName=DreadFaction\n' >"$baseline" ;;
+    missing-exec) printf '[Desktop Entry]\nType=Application\nName=EmberTeams\n' >"$baseline" ;;
   esac
   sed -i '/^Comment=/d; /^StartupNotify=/d' "$DESKTOP"
   cp "$DESKTOP" "$TMP/before-invalid.desktop"
@@ -197,8 +197,8 @@ rm -rf "$XDG_DATA_HOME"
 # 6. External AppImage integrator: if another .desktop file in $XDG_DATA_HOME/applications
 #    already launches this AppImage (e.g. AppImageLauncher's appimagekit-*.desktop), AppRun removes
 #    its own duplicate .desktop entry while keeping the hicolor icons installed.
-ext_desktop="$XDG_DATA_HOME/applications/appimagekit-dreadfaction.desktop"
-printf '[Desktop Entry]\nType=Application\nName=DreadFaction\nExec="%s"\nIcon=%s\n' "$(readlink -f "$APPIMAGE")" "$APP_ID" >"$ext_desktop"
+ext_desktop="$XDG_DATA_HOME/applications/appimagekit-emberteams.desktop"
+printf '[Desktop Entry]\nType=Application\nName=EmberTeams\nExec="%s"\nIcon=%s\n' "$(readlink -f "$APPIMAGE")" "$APP_ID" >"$ext_desktop"
 "$APPDIR/AppRun" >/dev/null || fail "launch with external integrator desktop entry exited non-zero"
 [[ ! -e "$DESKTOP" ]] || fail "duplicate desktop entry kept alongside external integrator entry"
 [[ -f "$ext_desktop" ]] || fail "external integrator desktop entry removed"
@@ -219,8 +219,8 @@ DESKTOPINTEGRATION=AppImageLauncher "$APPDIR/AppRun" >/dev/null || fail "second 
 [[ -f "$DESKTOP" ]] || fail "DESKTOPINTEGRATION removed the desktop entry on a later launch"
 [[ "$before" = "$(stat -c %i "$DESKTOP")" ]] || fail "desktop entry rewritten under DESKTOPINTEGRATION although unchanged"
 # A real integrator entry still wins, including when DESKTOPINTEGRATION is also set.
-ext_desktop="$XDG_DATA_HOME/applications/appimagekit-dreadfaction.desktop"
-printf '[Desktop Entry]\nType=Application\nName=DreadFaction\nExec="%s"\nIcon=%s\n' "$(readlink -f "$APPIMAGE")" "$APP_ID" >"$ext_desktop"
+ext_desktop="$XDG_DATA_HOME/applications/appimagekit-emberteams.desktop"
+printf '[Desktop Entry]\nType=Application\nName=EmberTeams\nExec="%s"\nIcon=%s\n' "$(readlink -f "$APPIMAGE")" "$APP_ID" >"$ext_desktop"
 DESKTOPINTEGRATION=AppImageLauncher "$APPDIR/AppRun" >/dev/null || fail "launch with integrator entry and DESKTOPINTEGRATION exited non-zero"
 [[ ! -e "$DESKTOP" ]] || fail "duplicate desktop entry kept when an integrator entry exists"
 [[ -f "$ext_desktop" ]] || fail "external integrator desktop entry removed"
@@ -229,7 +229,7 @@ rm -f "$ext_desktop"
 
 # 8. Opt-out installs nothing.
 rm -rf "$XDG_DATA_HOME"
-DREADFACTION_NO_DESKTOP_INTEGRATION=1 "$APPDIR/AppRun" >/dev/null || fail "opt-out launch exited non-zero"
+EMBERTEAMS_NO_DESKTOP_INTEGRATION=1 "$APPDIR/AppRun" >/dev/null || fail "opt-out launch exited non-zero"
 [[ ! -e "$XDG_DATA_HOME" ]] || fail "opt-out still integrated"
 
 # 9. An unwritable data dir never blocks the launch.
@@ -251,16 +251,16 @@ out="$(APPIMAGE="$odd" "$APPDIR/AppRun" x)" || fail "launch with an odd path exi
 [[ "$out" = "stub: x" ]] || fail "odd path: $out"
 [[ ! -e "$XDG_DATA_HOME" ]] || fail "integrated an AppImage path that needs escaping"
 
-# 12. AM / AppMan: a dreadfaction-AM.desktop launcher in the user's applications
+# 12. AM / AppMan: a emberteams-AM.desktop launcher in the user's applications
 #     dir owns the menu entry. AppRun removes its own entry left from an earlier run,
 #     writes no second one and still installs the icons.
 rm -rf "$XDG_DATA_HOME"
 "$APPDIR/AppRun" >/dev/null || fail "launch before AM install exited non-zero"
 [[ -f "$DESKTOP" ]] || fail "no desktop entry before AM install"
-am_desktop="$XDG_DATA_HOME/applications/dreadfaction-AM.desktop"
+am_desktop="$XDG_DATA_HOME/applications/emberteams-AM.desktop"
 printf '[Desktop Entry]
 Type=Application
-Name=DreadFaction
+Name=EmberTeams
 Exec=teams
 Icon=%s
 ' "$APP_ID" >"$am_desktop"
@@ -275,11 +275,11 @@ rm -f "$am_desktop"
 [[ -f "$DESKTOP" ]] || fail "no desktop entry after the AM launcher was removed"
 
 # 14. The app's own install (Settings > General, ADR 0014) writes the same entry with
-#     Exec pointing at ~/.local/share/dreadfaction/teams. AppRun keeps that Exec.
+#     Exec pointing at ~/.local/share/emberteams/teams. AppRun keeps that Exec.
 rm -rf "$XDG_DATA_HOME"
 mkdir -p "$XDG_DATA_HOME/applications"
-self_installed="$XDG_DATA_HOME/dreadfaction/teams"
-printf '[Desktop Entry]\nType=Application\nName=DreadFaction\nExec="%s"\nTryExec=%s\nIcon=%s\nStartupWMClass=%s\n' \
+self_installed="$XDG_DATA_HOME/emberteams/teams"
+printf '[Desktop Entry]\nType=Application\nName=EmberTeams\nExec="%s"\nTryExec=%s\nIcon=%s\nStartupWMClass=%s\n' \
   "$self_installed" "$self_installed" "$APP_ID" "$APP_ID" >"$DESKTOP"
 "$APPDIR/AppRun" >/dev/null || fail "launch beside a self-installed copy exited non-zero"
 grep -Fxq "Exec=\"$self_installed\"" "$DESKTOP" || fail "self-installed copy's Exec replaced: $(grep '^Exec=' "$DESKTOP")"

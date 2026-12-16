@@ -445,7 +445,7 @@ mod tests {
     fn spec<'a>(headless: bool, urls: &'a [String]) -> ArgumentSpec<'a> {
         ArgumentSpec {
             port: 9222,
-            profile: r"C:\p\dreadfaction-chrome",
+            profile: r"C:\p\emberteams-chrome",
             headless,
             user_agent: "UA",
             start_urls: urls,
@@ -460,7 +460,7 @@ mod tests {
             &arguments[..7],
             [
                 "--remote-debugging-port=9222",
-                r"--user-data-dir=C:\p\dreadfaction-chrome",
+                r"--user-data-dir=C:\p\emberteams-chrome",
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--headless=new",
@@ -498,7 +498,7 @@ mod tests {
             [
                 "--remote-debugging-port=9222",
                 "--profile",
-                r"C:\p\dreadfaction-chrome",
+                r"C:\p\emberteams-chrome",
                 "--no-remote",
                 "--headless",
                 "--window-size=1400,1000",

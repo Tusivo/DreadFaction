@@ -20,8 +20,8 @@ use crate::settings_section::SettingsSection;
 use crate::views::actions::{COMPOSER_KEY_CONTEXT, PastePlainText};
 use crate::views::shortcuts::{OpenSettings, ZoomIn, ZoomOut, ZoomReset};
 
-/// "DreadFaction Help" opens the project README.
-const HELP_URL: &str = "https://github.com/tusivo/DreadFaction#readme";
+/// "EmberTeams Help" opens the project README.
+const HELP_URL: &str = "https://github.com/tusivo/EmberTeams#readme";
 
 actions!(
     app_menu,

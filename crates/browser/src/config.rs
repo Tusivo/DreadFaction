@@ -4,8 +4,8 @@ use std::process::Command;
 
 use crate::error::BrowserError;
 
-pub const PROFILE_NAME: &str = "dreadfaction-chrome";
-pub const FIREFOX_PROFILE_NAME: &str = "dreadfaction-firefox";
+pub const PROFILE_NAME: &str = "emberteams-chrome";
+pub const FIREFOX_PROFILE_NAME: &str = "emberteams-firefox";
 pub const DEFAULT_PORT: u16 = 9222;
 const CHROME_RELATIVE: &str = r"Google\Chrome\Application\chrome.exe";
 const WINDOWS_VARIABLES: [&str; 4] = ["LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "TEMP"];
@@ -490,11 +490,11 @@ mod tests {
         let config = Config::resolve(Platform::Wsl, 9222, &windows_inputs(&to_local)).unwrap();
         assert_eq!(
             config.profile,
-            r"C:\Users\me\AppData\Local\dreadfaction-chrome"
+            r"C:\Users\me\AppData\Local\emberteams-chrome"
         );
         assert_eq!(
             config.mode_file,
-            PathBuf::from("/mnt/c/Users/me/AppData/Local/dreadfaction-chrome.mode")
+            PathBuf::from("/mnt/c/Users/me/AppData/Local/emberteams-chrome.mode")
         );
         let BrowserSearch::Files(files) = &config.search else {
             panic!("expected files")
@@ -512,7 +512,7 @@ mod tests {
         let config = Config::resolve(Platform::Windows, 9222, &windows_inputs(&to_local)).unwrap();
         assert_eq!(
             config.mode_file,
-            PathBuf::from(r"C:\Users\me\AppData\Local\dreadfaction-chrome.mode")
+            PathBuf::from(r"C:\Users\me\AppData\Local\emberteams-chrome.mode")
         );
     }
 
@@ -522,7 +522,7 @@ mod tests {
         let config = Config::resolve(Platform::Windows, 9222, &windows_inputs(&to_local)).unwrap();
         assert_eq!(
             config.profile,
-            r"C:\Users\me\AppData\Local\dreadfaction-chrome"
+            r"C:\Users\me\AppData\Local\emberteams-chrome"
         );
         let BrowserSearch::Files(files) = &config.search else {
             panic!("expected files")
@@ -579,10 +579,10 @@ mod tests {
             to_local: &to_local,
         };
         let config = Config::resolve(Platform::Linux, 9222, &inputs).unwrap();
-        assert_eq!(config.profile, "/home/u/.local/share/dreadfaction-chrome");
+        assert_eq!(config.profile, "/home/u/.local/share/emberteams-chrome");
         assert_eq!(
             config.mode_file,
-            PathBuf::from("/home/u/.local/share/dreadfaction-chrome.mode")
+            PathBuf::from("/home/u/.local/share/emberteams-chrome.mode")
         );
     }
 
@@ -598,11 +598,11 @@ mod tests {
         let config = Config::resolve(Platform::Macos, 9222, &inputs).unwrap();
         assert_eq!(
             config.profile,
-            "/Users/joe/Library/Application Support/dreadfaction-chrome"
+            "/Users/joe/Library/Application Support/emberteams-chrome"
         );
         assert_eq!(
             config.mode_file,
-            PathBuf::from("/Users/joe/Library/Application Support/dreadfaction-chrome.mode")
+            PathBuf::from("/Users/joe/Library/Application Support/emberteams-chrome.mode")
         );
         let BrowserSearch::FilesThenNamed { files, names } = &config.search else {
             panic!("expected files then named")
@@ -663,13 +663,13 @@ mod tests {
         let config = Config::resolve(Platform::Wsl, 9222, &windows_inputs(&to_local))
             .unwrap()
             .with_port(9333)
-            .with_profile_name("dreadfaction-chrome-test");
+            .with_profile_name("emberteams-chrome-test");
         assert_eq!(config.port, 9333);
         assert_eq!(
             config.profile,
-            r"C:\Users\me\AppData\Local\dreadfaction-chrome-test"
+            r"C:\Users\me\AppData\Local\emberteams-chrome-test"
         );
-        assert!(config.mode_file.ends_with("dreadfaction-chrome-test.mode"));
+        assert!(config.mode_file.ends_with("emberteams-chrome-test.mode"));
     }
 
     #[test]
@@ -749,7 +749,7 @@ mod tests {
         assert_eq!(config.engine, Engine::Firefox);
         assert_eq!(
             config.profile,
-            "/Users/joe/Library/Application Support/dreadfaction-firefox"
+            "/Users/joe/Library/Application Support/emberteams-firefox"
         );
         let found = find_browser(&config.search, &OsString::new(), &|path| {
             path == Path::new(zen)

@@ -31,7 +31,7 @@ common:
   quit: Esci
 notice:
   generic_detail: "Si è verificato un problema: %{detail}"
-  refused_org_no_sign_in: "%{name} richiede un accesso che DreadFaction non può ancora mostrare qui, quindi è aperta l'organizzazione principale"
+  refused_org_no_sign_in: "%{name} richiede un accesso che EmberTeams non può ancora mostrare qui, quindi è aperta l'organizzazione principale"
   refused_org: "L'accesso a %{name} non è stato completato, quindi è aperta l'organizzazione principale. Passa di nuovo a %{name} per riprovare."
   personal_reaction_unavailable: "Non ancora disponibile in Teams Free personale: reazione non inviata"
   personal_delete_unavailable: "Non ancora disponibile in Teams Free personale: messaggio non eliminato"
@@ -83,7 +83,7 @@ settings:
     create_bundle_detail: Diagnostica ripulita e report recenti delle chiamate su questo computer
     create_bundle_button: Crea
     open_issue: Segnalazione GitHub
-    open_issue_detail: Apre tusivo/DreadFaction con una bozza precompilata
+    open_issue_detail: Apre tusivo/EmberTeams con una bozza precompilata
     open_issue_button: Apri
     copy_summary: Riepilogo del client
     copy_summary_detail: Copia lo stesso blocco in inglese usato nella segnalazione
@@ -139,7 +139,7 @@ settings:
     sign_in_cancelled: L'accesso a Google è stato annullato.
     picker_connect_hint: Connetti Google in Impostazioni › Calendario
   general:
-    auto_start: "Avvia automaticamente DreadFaction"
+    auto_start: "Avvia automaticamente EmberTeams"
     open_in_background: Apri l'applicazione in background
     reopen_last_view: "Riprendi da dove avevi lasciato"
     reopen_last_view_detail: "Apre l'ultima chat, l'ultimo canale o l'ultima visualizzazione all'avvio dell'app. Se disattivato, l'app si apre su Chat. Vale solo per questa organizzazione"
@@ -195,7 +195,7 @@ settings:
     app_icon_detail: "Mostrata nella barra del titolo, nella barra delle applicazioni e nell'area di notifica"
     language:
       title: Lingua
-      detail: Lingua di DreadFaction e dei controlli
+      detail: Lingua di EmberTeams e dei controlli
       follow_system: Segui il sistema
     region:
       title: Area geografica
@@ -299,8 +299,8 @@ notify:
   hide_all: Nascondi tutto
   more_waiting: "Altri %{count} in attesa"
 install:
-  title: Installare DreadFaction?
-  body: "Spostare DreadFaction in %{folder} e aggiungerlo al menu delle applicazioni?"
+  title: Installare EmberTeams?
+  body: "Spostare EmberTeams in %{folder} e aggiungerlo al menu delle applicazioni?"
   move: Installa
   not_now: Non ora
   dont_ask: "Non chiedere più"
@@ -310,7 +310,7 @@ install:
   menu_title: Menu delle applicazioni
   installed_detail: "Installato in %{folder}"
   other_copy_detail: "Un'altra build è installata in %{folder}"
-  not_installed_detail: Non installato. Installa aggiunge DreadFaction al menu delle applicazioni
+  not_installed_detail: Non installato. Installa aggiunge EmberTeams al menu delle applicazioni
   replace: Sostituisci con questa build
   remove: Rimuovi
   ask_on_start: Chiedi di installare all'avvio
@@ -323,16 +323,16 @@ install:
   auto_updates: "Aggiornamenti automatici"
   auto_updates_detail: "Cerca nuove versioni e propone di installarle"
   update_available_title: Aggiornamento disponibile
-  update_available_body: "DreadFaction %{version} è disponibile. Hai la versione %{current}."
+  update_available_body: "EmberTeams %{version} è disponibile. Hai la versione %{current}."
   update_now: Aggiorna
   update_downloading: "Download di %{version} in corso... %{percent}%"
   hide: Nascondi
   update_ready_title: Aggiornamento pronto
-  update_ready_body: "%{version} è stata scaricata. Riavvia DreadFaction per completare l'aggiornamento."
+  update_ready_body: "%{version} è stata scaricata. Riavvia EmberTeams per completare l'aggiornamento."
   later: Più tardi
   restart_now: Riavvia ora
   open_release: Apri versione
-  up_to_date: DreadFaction è aggiornato
+  up_to_date: EmberTeams è aggiornato
   update_failed: "Aggiornamento non riuscito: %{detail}"
 calls:
   notice:
@@ -604,7 +604,7 @@ calendar:
 auth:
   sign_in: Accedi
   splash:
-    starting: Avvio di DreadFaction
+    starting: Avvio di EmberTeams
     signing_in: Accesso in corso
     opening_browser: Apertura del browser per l'accesso…
     awaiting_browser: Accedi a Teams nella finestra del browser che si è aperta
