@@ -1,0 +1,25 @@
+# One-off: gives the releases published before the rename the new name. Removed after it ran.
+name: Retitle releases
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/retitle-releases.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  retitle:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Retitle
+        run: |
+          set -euo pipefail
+          for tag in $(gh release list --limit 200 --json tagName --jq '.[].tagName'); do
+            gh release view "$tag" --json name --jq .name | sed 's/DreadFaction/EmberTeams/g' > title
+            gh release view "$tag" --json body --jq .body | sed 's/DreadFaction/EmberTeams/g' > notes
+            gh release edit "$tag" --title "$(cat title)" --notes-file notes
+          done
