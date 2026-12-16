@@ -5,7 +5,9 @@ use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::*;
 use store::Store;
 
-use crate::appearance::{self, AppIcon, AppearanceSettings};
+#[cfg(target_os = "linux")]
+use crate::appearance::AppIcon;
+use crate::appearance::{self, AppearanceSettings};
 use crate::notify::platform;
 use crate::zoom;
 
@@ -138,15 +140,6 @@ pub fn current(cx: &App) -> AppearanceSettings {
 fn store_settings(settings: AppearanceSettings, store: &Store, cx: &mut App) {
     appearance::save(store, &settings);
     cx.set_global(ActiveAppearance { settings });
-}
-
-pub fn set_app_icon(icon: AppIcon, store: &Store, cx: &mut App) {
-    let settings = AppearanceSettings {
-        app_icon: icon,
-        ..current(cx)
-    };
-    store_settings(settings, store, cx);
-    cx.refresh_windows();
 }
 
 /// The dock and app grid show the `.desktop` icon; it follows the chosen app icon.

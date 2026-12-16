@@ -17,22 +17,19 @@ pub const ZOOM_STEPS: [f32; 14] = [
 ];
 pub const DEFAULT_ZOOM: f32 = 1.;
 const EMBERTEAMS_ICON_PNG: &[u8] = include_bytes!("../../app/assets/icon/emberteams-256.png");
-const EMBER_ICON_PNG: &[u8] = include_bytes!("../../app/assets/icon/emberteams-ember-256.png");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AppIcon {
     #[default]
     EmberTeams,
-    Ember,
 }
 
 impl AppIcon {
-    pub const ALL: [AppIcon; 2] = [AppIcon::EmberTeams, AppIcon::Ember];
+    pub const ALL: [AppIcon; 1] = [AppIcon::EmberTeams];
 
     pub fn key(self) -> &'static str {
         match self {
             AppIcon::EmberTeams => "emberteams",
-            AppIcon::Ember => "ember",
         }
     }
 
@@ -40,17 +37,9 @@ impl AppIcon {
         AppIcon::ALL.into_iter().find(|icon| icon.key() == key)
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            AppIcon::EmberTeams => "EmberTeams",
-            AppIcon::Ember => "Ember",
-        }
-    }
-
     pub fn png(self) -> &'static [u8] {
         match self {
             AppIcon::EmberTeams => EMBERTEAMS_ICON_PNG,
-            AppIcon::Ember => EMBER_ICON_PNG,
         }
     }
 }
@@ -365,7 +354,7 @@ mod tests {
     #[test]
     fn round_trips_every_field() {
         let settings = AppearanceSettings {
-            app_icon: AppIcon::Ember,
+            app_icon: AppIcon::EmberTeams,
             zoom: 1.25,
             scheme: Scheme::Light,
             accent: Accent::Teal,
@@ -394,7 +383,7 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         assert_eq!(load(&store), AppearanceSettings::default());
         let changed = AppearanceSettings {
-            app_icon: AppIcon::Ember,
+            app_icon: AppIcon::EmberTeams,
             zoom: 0.9,
             scheme: Scheme::Light,
             accent: Accent::Violet,
@@ -423,7 +412,7 @@ mod tests {
     }
 
     #[test]
-    fn both_icons_are_png() {
+    fn the_icon_is_png() {
         for icon in AppIcon::ALL {
             assert!(icon.png().starts_with(b"\x89PNG"), "{}", icon.key());
         }

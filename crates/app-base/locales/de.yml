@@ -98,7 +98,6 @@ settings:
     language: SPRACHE
     regional_format: REGIONALES FORMAT
     theme: DESIGN
-    app_icon: APP-SYMBOL
     appearance_and_sound: DARSTELLUNG UND TON
     sound: TON
   calendar:
@@ -209,9 +208,6 @@ settings:
     accent_detail: Schaltflächen, Links, Auswahl und deine eigenen Nachrichten
     soft_surfaces: Weichere Flächen
     soft_surfaces_detail: Dunkelgrau statt reinem Schwarz, oder hellgrau statt Weiss
-    app_icon: App-Symbol
-    app_icon_detail_windows: "In Titelleiste, Taskleiste und Infobereich. Angeheftete Verknüpfungen behalten das Symbol der .exe"
-    app_icon_detail: "In Titelleiste, Taskleiste und Infobereich"
     language:
       title: Sprache
       detail: Sprache für EmberTeams und Steuerelemente

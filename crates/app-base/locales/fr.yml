@@ -88,7 +88,6 @@ settings:
     translation: TRADUCTION
     language: LANGUE
     regional_format: FORMAT RÉGIONAL
-    app_icon: "ICÔNE DE L'APPLICATION"
     appearance_and_sound: APPARENCE ET SON
     sound: SON
   calendar:
@@ -177,9 +176,6 @@ settings:
     teams_channels: Teams et canaux
     show_preview: "Afficher l'aperçu du message"
   appearance:
-    app_icon: "Icône de l'application"
-    app_icon_detail_windows: "Affichée dans la barre de titre, la barre des tâches et la zone de notification. Les raccourcis épinglés gardent l'icône du .exe"
-    app_icon_detail: Affichée dans la barre de titre, la barre des tâches et la zone de notification
     language:
       title: Langue
       detail: Langue de EmberTeams et des commandes

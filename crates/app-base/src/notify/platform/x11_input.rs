@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_window_icon_property_holds_every_size_in_argb() {
-        let png = crate::appearance::AppIcon::Ember.png();
+        let png = crate::appearance::AppIcon::EmberTeams.png();
         let property = window_icon_property(png).unwrap();
         let expected: usize = WINDOW_ICON_SIZES
             .iter()

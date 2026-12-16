@@ -97,7 +97,6 @@ settings:
     translation: TŁUMACZENIE
     language: JĘZYK
     regional_format: FORMAT REGIONALNY
-    app_icon: IKONA APLIKACJI
     appearance_and_sound: WYGLĄD I DŹWIĘK
     sound: DŹWIĘK
   calendar:
@@ -190,9 +189,6 @@ settings:
     teams_channels: Zespoły i kanały
     show_preview: Pokazuj podgląd wiadomości
   appearance:
-    app_icon: Ikona aplikacji
-    app_icon_detail_windows: "Widoczna na pasku tytułu, pasku zadań i w zasobniku. Przypięte skróty zachowują ikonę pliku .exe"
-    app_icon_detail: "Widoczna na pasku tytułu, pasku zadań i w zasobniku"
     language:
       title: Język
       detail: Język EmberTeams i kontrolek

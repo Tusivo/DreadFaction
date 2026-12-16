@@ -68,7 +68,8 @@ fn search_terms(section: SettingsSection) -> Vec<String> {
             tr("settings.appearance.region.title"),
             tr("settings.appearance.clock.title"),
             tr("settings.appearance.first_day.title"),
-            tr("settings.appearance.app_icon"),
+            tr("settings.appearance.accent"),
+            tr("settings.appearance.opacity"),
         ],
         SettingsSection::Chats => vec![
             tr("settings.chats.density"),
@@ -371,7 +372,9 @@ mod tests {
                 "settings.notifications.hide_in_calls",
                 "settings.notifications.send_test",
             ],
-            SettingsSection::Appearance => &["settings.appearance.app_icon"],
+            SettingsSection::Appearance => {
+                &["settings.appearance.accent", "settings.appearance.opacity"]
+            }
             SettingsSection::Chats => &[
                 "settings.chats.density",
                 "settings.chats.read_receipts",

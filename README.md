@@ -71,7 +71,6 @@ Work and school accounts get all of the above. Personal Microsoft accounts get c
 - Pure black background, soft off-white text, a muted accent
 - **Settings → Chats → Message density**: *Comfy* gives roomy messages and a roomy chat list,
   *Compact* tightens both
-- Two app icons, *EmberTeams* and *Ember*, under **Settings → Appearance**
 
 ## Get it
 

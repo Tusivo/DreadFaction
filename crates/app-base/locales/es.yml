@@ -88,7 +88,6 @@ settings:
     translation: TRADUCCIÓN
     language: IDIOMA
     regional_format: FORMATO REGIONAL
-    app_icon: ICONO DE LA APLICACIÓN
     appearance_and_sound: APARIENCIA Y SONIDO
     sound: SONIDO
   calendar:
@@ -177,9 +176,6 @@ settings:
     teams_channels: Teams y canales
     show_preview: Mostrar vista previa del mensaje
   appearance:
-    app_icon: Icono de la aplicación
-    app_icon_detail_windows: Se muestra en la barra de título, la barra de tareas y la bandeja. Los accesos directos anclados conservan el icono del .exe
-    app_icon_detail: Se muestra en la barra de título, la barra de tareas y la bandeja
     language:
       title: Idioma
       detail: Idioma de EmberTeams y de los controles
