@@ -71,6 +71,12 @@ jobs:
             choco install innosetup --yes --no-progress
           }
 
+      # The build links these libraries into the app, so only the expected file may be used.
+      - name: Fetch WebRTC
+        if: steps.version.outputs.new == 'true'
+        shell: pwsh
+        run: ./scripts/fetch-webrtc.ps1 -Destination "$env:RUNNER_TEMP/webrtc"
+
       - name: Build
         if: steps.version.outputs.new == 'true'
         shell: pwsh
