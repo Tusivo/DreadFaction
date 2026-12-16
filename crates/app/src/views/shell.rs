@@ -1,6 +1,7 @@
 mod team_keys;
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui_kit::component::{elevation, h_flex, v_flex};
 use gpui_kit::*;
@@ -40,7 +41,9 @@ use super::splash::{self, Phase, Splash, StartupFacts};
 use super::status_menu::{own_status_button, settings_more_button};
 use super::status_message_dialog::{StatusMessageDialog, StatusMessageDialogEvent};
 use super::switcher::{Switcher, SwitcherEvent, candidates_from};
-use super::title_bar::{mode_label, pill_button, render_title_bar, update_button};
+use super::title_bar::{
+    HIGHLIGHT_FOR, attention_glow, mode_label, pill_button, render_title_bar, update_button,
+};
 use super::window_zoom::{WindowZoom, change_zoom};
 use crate::activity::ActivityCenter;
 use crate::app_state::{AppEvent, AppState, QuickView, Selection, selection_for};
@@ -225,6 +228,8 @@ pub struct AppShell {
     /// The restored tab is on screen, but the user has not seen it yet.
     restored_tab_unseen: bool,
     update: UpdateStatus,
+    /// Set while the update button is being pointed out.
+    update_highlight: Option<Instant>,
     splash: Splash,
     /// Cold-start email prompt (ADR 0031); `Some` only while [`Mode::needs_email_prompt`] holds.
     email_prompt: Option<Entity<ColdStartEmailPrompt>>,
@@ -270,6 +275,15 @@ impl AppShell {
     pub(crate) fn set_update_status(&mut self, update: UpdateStatus, cx: &mut Context<Self>) {
         self.update = update;
         cx.notify();
+    }
+
+    /// Whether Settings is open and whether the update button is being pointed out.
+    #[cfg(test)]
+    pub(crate) fn update_pointer_state(&self) -> (bool, bool) {
+        (
+            self.settings_dialog.is_some(),
+            self.update_highlight.is_some(),
+        )
     }
 
     fn focus_opened_quick_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -514,6 +528,7 @@ impl AppShell {
             starting_hidden: false,
             restored_tab_unseen: false,
             update: UpdateStatus::UpToDate,
+            update_highlight: None,
             splash: Splash::default(),
             email_prompt,
             toasts: NoticeToasts::default(),
@@ -584,6 +599,10 @@ impl AppShell {
                 });
             });
         }
+        cx.observe_global_in::<crate::app_update::Reveal>(window, |this, window, cx| {
+            this.point_at_update(window, cx)
+        })
+        .detach();
         #[cfg(any(windows, target_os = "linux"))]
         cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -598,6 +617,26 @@ impl AppShell {
         })
         .detach();
         shell
+    }
+
+    fn point_at_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings_dialog.take().is_some() {
+            self.restore_focus(window, cx);
+        }
+        let run = cx.global::<crate::app_update::Reveal>().0;
+        self.update_highlight = Some(Instant::now());
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(HIGHLIGHT_FOR).await;
+            let _ = this.update(cx, |this, cx| {
+                // A newer check restarted the highlight; its own timer ends it.
+                if cx.global::<crate::app_update::Reveal>().0 == run {
+                    this.update_highlight = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
@@ -1346,6 +1385,10 @@ impl Render for AppShell {
                     }),
                 )
             });
+        let update_highlight = self.update_highlight.map(|since| since.elapsed());
+        if update_highlight.is_some() {
+            window.request_animation_frame();
+        }
         let title_bar = render_title_bar(
             crate::active_appearance::current(cx).app_icon,
             store::account::current(),
@@ -1361,6 +1404,10 @@ impl Render for AppShell {
                             crate::app_update::press(cx)
                         })
                     })
+                })
+                .map(|button| match update_highlight {
+                    Some(elapsed) => attention_glow(button, elapsed),
+                    None => button,
                 }),
                 Some(settings_more_button(&self.state)),
                 own_status_button(&self.state, state),

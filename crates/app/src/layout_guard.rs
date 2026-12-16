@@ -1564,6 +1564,43 @@ mod frames {
     ];
 
     #[gpui_kit::test]
+    fn an_update_check_closes_settings_and_points_at_the_button(cx: &mut TestAppContext) {
+        let (handle, state) = mount(cx);
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        let shell = visual.update(|window, cx| {
+            window
+                .root::<gpui_kit::base::Root>()
+                .flatten()
+                .and_then(|root| root.read(cx).view().clone().downcast::<AppShell>().ok())
+                .expect("app shell is the root view")
+        });
+        visual.update(|_, cx| {
+            state.update(cx, |state, cx| {
+                state.open_settings(SettingsSection::General, cx)
+            })
+        });
+        visual.run_until_parked();
+        assert_eq!(
+            visual.update(|_, cx| shell.read(cx).update_pointer_state()),
+            (true, false)
+        );
+        visual.update(|_, cx| crate::app_update::reveal(cx));
+        visual.run_until_parked();
+        assert_eq!(
+            visual.update(|_, cx| shell.read(cx).update_pointer_state()),
+            (false, true)
+        );
+        visual
+            .executor()
+            .advance_clock(crate::views::title_bar::HIGHLIGHT_FOR);
+        visual.run_until_parked();
+        assert_eq!(
+            visual.update(|_, cx| shell.read(cx).update_pointer_state()),
+            (false, false)
+        );
+    }
+
+    #[gpui_kit::test]
     fn title_search_is_centered_on_the_window(cx: &mut TestAppContext) {
         // The update button's label sets how much room the search has. Other tests switch the
         // process-wide language to German, whose label is wider; hold the language on English.

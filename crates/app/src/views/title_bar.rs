@@ -1,5 +1,6 @@
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{TitleBar, h_flex};
@@ -102,6 +103,30 @@ pub fn update_button(
         tr("shell.restart_to_update")
     };
     Some(pill_button(label, installing, on_restart))
+}
+
+const PULSE: Duration = Duration::from_millis(900);
+const PULSES: u32 = 5;
+/// How long the ring around the update button keeps pulsing.
+pub const HIGHLIGHT_FOR: Duration = Duration::from_millis(PULSE.as_millis() as u64 * PULSES as u64);
+
+/// A soft glow that spreads out from `button` again and again so the eye finds it, `elapsed` into
+/// `HIGHLIGHT_FOR`. It is timed here because a framework animation stands still when the system
+/// turns animation effects off, and this one is the answer to a button the user just pressed.
+pub fn attention_glow(button: AnyElement, elapsed: Duration) -> AnyElement {
+    let wave = (elapsed.as_secs_f32() / PULSE.as_secs_f32()).fract();
+    div()
+        .flex_none()
+        .rounded(px(6.))
+        .shadow(vec![BoxShadow {
+            color: Hsla::from(theme::accent_text()).opacity(1. - wave * wave),
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(3.),
+            spread_radius: px(2. + 5. * wave),
+            inset: false,
+        }])
+        .child(button)
+        .into_any_element()
 }
 
 /// The accent button of the title bar that offers or finishes an update. It is part of the

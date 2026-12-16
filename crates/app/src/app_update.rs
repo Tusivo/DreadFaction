@@ -39,6 +39,17 @@ struct AppUpdates {
 
 impl Global for AppUpdates {}
 
+/// Counts the times a check the user asked for has a title bar button to point at. The shell
+/// watches it, closes Settings and highlights the button.
+pub struct Reveal(pub u64);
+
+impl Global for Reveal {}
+
+pub fn reveal(cx: &mut App) {
+    let next = cx.try_global::<Reveal>().map_or(1, |reveal| reveal.0 + 1);
+    cx.set_global(Reveal(next));
+}
+
 fn stage(cx: &App) -> Stage {
     cx.try_global::<AppUpdates>()
         .map(|updates| updates.stage.clone())
@@ -183,7 +194,12 @@ pub fn check(manual: bool, cx: &mut App) {
     };
     ensure_state(cx);
     match stage(cx) {
-        Stage::Downloading { .. } | Stage::Ready => return,
+        Stage::Downloading { .. } | Stage::Ready => {
+            if manual {
+                reveal(cx);
+            }
+            return;
+        }
         Stage::Idle | Stage::Offer(_) | Stage::Notice(_) => {}
     }
     if manual {
@@ -197,7 +213,10 @@ pub fn check(manual: bool, cx: &mut App) {
                 if manual {
                     announce(&update.tag, cx);
                 }
-                offer(update, cx)
+                offer(update, cx);
+                if manual {
+                    reveal(cx);
+                }
             }
             Ok(None) if manual => notice(tr("install.up_to_date"), cx),
             Ok(None) => {}
@@ -228,6 +247,9 @@ fn check_notice(manual: bool, cx: &mut App) {
     };
     ensure_state(cx);
     if matches!(stage(cx), Stage::Notice(_)) {
+        if manual {
+            reveal(cx);
+        }
         return;
     }
     if manual {
@@ -242,6 +264,9 @@ fn check_notice(manual: bool, cx: &mut App) {
                     announce(&update.tag, cx);
                 }
                 set_stage(Stage::Notice(update.tag), cx);
+                if manual {
+                    reveal(cx);
+                }
             }
             Ok(None) if manual => notice(tr("install.up_to_date"), cx),
             Ok(None) => {}
