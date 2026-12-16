@@ -1,0 +1,25 @@
+# One-off: deletes the finished runs whose title shows the old product name. Removed after it ran.
+name: Delete old runs
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/delete-old-runs.yml]
+
+permissions:
+  actions: write
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?status=completed&per_page=100" \
+            --jq '.workflow_runs[] | select(.name == "Release" and (.display_title | ascii_downcase | contains("dreadfaction"))) | .id' > runs
+          echo "$(wc -l < runs) runs to delete"
+          while read -r id; do
+            gh api --silent -X DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id"
+          done < runs
