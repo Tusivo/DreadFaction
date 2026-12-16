@@ -152,7 +152,7 @@ pub use draft::{
     changed_span, has_markdown, link_url, map_offset, reverse_edits,
 };
 pub use emoticon_tags::{EmoticonTag, emoticon_tags};
-pub use engine::{Delta, Me, SidebarSummary, SyncConfig, SyncEngine};
+pub use engine::{Delta, Me, SidebarSummary, SidebarTimings, SyncConfig, SyncEngine};
 pub use error::{Error, Result};
 pub use events::CoreEvent;
 pub use external_image::external_image_url;

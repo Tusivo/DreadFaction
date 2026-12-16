@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::Instant;
 
 use chatsvc::{ConversationState, MentionActivity};
 use chrono::{DateTime, Duration, Utc};
@@ -7,7 +8,7 @@ use store::{ChannelReadState, ChatRecord, Store};
 use crate::bot_partners::BotPartners;
 use crate::channel_mentions::channel_mentions;
 use crate::chat_paging::ChatPaging;
-use crate::engine::{SidebarSummary, SyncEngine};
+use crate::engine::{SidebarSummary, SidebarTimings, SyncEngine};
 use crate::error::{Error, Result};
 use crate::events::CoreEvent;
 use crate::hidden_chats::{LocallyHidden, resolve_hidden};
@@ -27,6 +28,7 @@ struct ChatRefresh {
     fetched: usize,
     pages: usize,
     full: bool,
+    timings: SidebarTimings,
 }
 
 #[derive(Default)]
@@ -49,7 +51,10 @@ impl<R: Remote> SyncEngine<R> {
     async fn refresh_sidebar_with(&self, force: bool) -> Result<SidebarSummary> {
         // Before anything can fail: the save below must never write a cache that was not loaded.
         crate::native::load_caches(&self.store);
-        let (chats, teams) = tokio::join!(self.refresh_chats(force), self.refresh_teams(force));
+        let ((chats, chats_took), (teams, teams_took)) = tokio::join!(
+            timed(self.refresh_chats(force)),
+            timed(self.refresh_teams(force))
+        );
         // Also on error: a sync that fails halfway keeps the members and profiles it learned.
         crate::native::save_caches(&self.store);
         let chats = chats?;
@@ -62,12 +67,19 @@ impl<R: Remote> SyncEngine<R> {
             teams: teams.teams,
             channels: teams.channels,
             failed_teams: teams.failed,
+            timings: SidebarTimings {
+                chats: chats_took,
+                teams: teams_took,
+                ..chats.timings
+            },
         })
     }
 
     async fn refresh_chats(&self, force: bool) -> Result<ChatRefresh> {
+        let started = Instant::now();
         let my_user_id = self.my_user_id().await?;
         self.ensure_display_name().await?;
+        let account = started.elapsed();
         let full = force || self.chat_refresh_is_full()?;
         let mut refresh = ChatRefresh {
             full,
@@ -78,12 +90,24 @@ impl<R: Remote> SyncEngine<R> {
         let mut complete = false;
         let mut continuation = None;
         // The first page does not depend on the other three, so fetch it alongside them.
-        let (states, app_horizon_ms, mentions, first_page) = tokio::join!(
-            self.refresh_chat_states(),
+        let (
+            (states, states_took),
+            app_horizon_ms,
+            (mentions, mentions_took),
+            (first_page, page_took),
+        ) = tokio::join!(
+            timed(self.refresh_chat_states()),
             self.refresh_app_channel_horizon(),
-            self.refresh_activity_feed(),
-            self.remote.chats_page(self.config.chat_page_size)
+            timed(self.refresh_activity_feed()),
+            timed(self.remote.chats_page(self.config.chat_page_size))
         );
+        refresh.timings = SidebarTimings {
+            account,
+            read_states: states_took,
+            activity_feed: mentions_took,
+            first_page: page_took,
+            ..SidebarTimings::default()
+        };
         self.drop_chats_hidden_by_chatsvc(states.as_deref())?;
         let mut page = first_page?;
         loop {
@@ -486,6 +510,12 @@ impl<R: Remote> SyncEngine<R> {
 
 fn is_due(last: Option<DateTime<Utc>>, interval: Duration) -> bool {
     last.is_none_or(|last| Utc::now() - last >= interval)
+}
+
+async fn timed<T>(work: impl Future<Output = T>) -> (T, std::time::Duration) {
+    let started = Instant::now();
+    let value = work.await;
+    (value, started.elapsed())
 }
 
 fn split_hidden(

@@ -68,6 +68,21 @@ pub struct SidebarSummary {
     pub teams: usize,
     pub channels: usize,
     pub failed_teams: usize,
+    pub timings: SidebarTimings,
+}
+
+/// How long the parts of a chat list sync took, for the startup log. The parts overlap: they run
+/// alongside each other.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SidebarTimings {
+    /// The signed-in user's id and name; on a fresh start this includes getting the first token.
+    pub account: std::time::Duration,
+    pub read_states: std::time::Duration,
+    pub activity_feed: std::time::Duration,
+    pub first_page: std::time::Duration,
+    /// Everything about chats, from `account` to the last page saved.
+    pub chats: std::time::Duration,
+    pub teams: std::time::Duration,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

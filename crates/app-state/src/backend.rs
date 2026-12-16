@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use app_base::account_context::TeamsContext;
 use calling::EngineEvent;
@@ -12,7 +12,7 @@ use chrono::{DateTime, Local, Offset, Utc};
 use graph::Graph;
 use session::{Session, SessionConfig, Transport};
 use store::Store;
-use teams_core::{ChatsvcFolderSource, CoreEvent, SyncEngine};
+use teams_core::{ChatsvcFolderSource, CoreEvent, SidebarSummary, SyncEngine};
 use tokio::sync::{Notify, mpsc, watch};
 
 use crate::browser_sign_in::BrowserSignInState;
@@ -321,6 +321,7 @@ async fn supervise(
         crate::personal_sync::supervise_personal(store, transport, events).await;
         return;
     }
+    let started = Instant::now();
     let home = loop {
         match Session::with_transport(transport.clone(), SessionConfig::for_app()).await {
             Ok(session) => break session,
@@ -337,6 +338,7 @@ async fn supervise(
             }
         }
     };
+    record_startup(started, "sign-in browser ready");
     tokio::spawn(org_list(
         home.clone(),
         guest_tenant.clone(),
@@ -390,13 +392,14 @@ async fn supervise(
         link,
         live_retry,
         live_refused.clone(),
+        started,
     ));
     // A guest has no mailbox in the org it visits, so Outlook is read from the home tenant.
     let open_guest = guest_tenant.map(|tenant| (tenant, home.clone()));
     tokio::spawn(calendar_loop(home, store.clone(), events.clone()));
     tokio::spawn(pins_loop(session, events.clone()));
     tokio::spawn(presence_resubscribe_loop(engine.clone()));
-    refresh_loop(engine, events, nudges, open_guest, live_refused).await;
+    refresh_loop(engine, events, nudges, open_guest, live_refused, started).await;
 }
 
 /// Gives the MSAL cache key an expiry once the page is signed in, so the next start can read the
@@ -496,6 +499,39 @@ async fn forward_core_events(engine: Arc<Engine>, events: EventSender) {
     }
 }
 
+/// A line in the diagnostics log: how far into connecting a step finished. Times and counts only.
+fn record_startup(started: Instant, step: &str) {
+    crate::diagnostics::record(format!(
+        "startup: {} after connecting: {step}",
+        seconds(started.elapsed())
+    ));
+}
+
+fn seconds(duration: Duration) -> String {
+    format!("{:.1} s", duration.as_secs_f64())
+}
+
+fn sync_timing_text(summary: &SidebarSummary) -> String {
+    let timings = &summary.timings;
+    format!(
+        "chat list synced (account {}, read states {}, activity feed {}, first page {}, \
+         all chats {} for {} in {} pages{}, teams {})",
+        seconds(timings.account),
+        seconds(timings.read_states),
+        seconds(timings.activity_feed),
+        seconds(timings.first_page),
+        seconds(timings.chats),
+        summary.chats,
+        summary.chat_pages,
+        if summary.full_chat_refresh {
+            ", full"
+        } else {
+            ""
+        },
+        seconds(timings.teams),
+    )
+}
+
 /// `open_guest` is the open guest org's tenant id with the home session.
 async fn refresh_loop(
     engine: Arc<Engine>,
@@ -503,10 +539,13 @@ async fn refresh_loop(
     mut nudges: mpsc::UnboundedReceiver<()>,
     open_guest: Option<(String, Session)>,
     live_refused: Arc<AtomicBool>,
+    started: Instant,
 ) {
     let mut interval = tokio::time::interval(REFRESH_INTERVAL);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut forwards_healing = false;
+    // Only the first sync is logged: it is the one the "Connecting..." banner waits for.
+    let mut first_sync = true;
     loop {
         tokio::select! {
             _ = interval.tick() => {}
@@ -518,8 +557,12 @@ async fn refresh_loop(
                 while nudges.try_recv().is_ok() {}
             }
         }
-        match engine.refresh_sidebar().await {
-            Ok(_) => {
+        let synced = engine.refresh_sidebar().await;
+        match synced {
+            Ok(summary) => {
+                if std::mem::take(&mut first_sync) {
+                    record_startup(started, &sync_timing_text(&summary));
+                }
                 if !std::mem::replace(&mut forwards_healing, true) {
                     let engine = engine.clone();
                     tokio::spawn(async move { engine.heal_all_forwards(FORWARD_HEAL_PAUSE).await });
@@ -539,6 +582,9 @@ async fn refresh_loop(
                 }
             }
             Err(error) => {
+                if first_sync {
+                    record_startup(started, "chat list sync failed, will retry");
+                }
                 // The plain sign-in window shows the home org's Teams and closes again, so the guest org needs its own.
                 if let Some((tenant, home)) = &open_guest
                     && refresh_refused(&error)
@@ -572,7 +618,9 @@ async fn realtime_loop(
     link: mpsc::UnboundedSender<LinkSignal>,
     live_retry: Arc<Notify>,
     live_refused: Arc<AtomicBool>,
+    started: Instant,
 ) {
+    let mut first_link = true;
     // Whether messages may have been missed since the last sync.
     let mut missed = false;
     loop {
@@ -584,6 +632,9 @@ async fn realtime_loop(
         };
         match Realtime::start_with(&session, config).await {
             Ok(mut realtime) => {
+                if std::mem::take(&mut first_link) {
+                    record_startup(started, "live updates started");
+                }
                 // Signed in again: sync now, so the app shows itself online without waiting.
                 if live_refused.swap(false, Ordering::SeqCst) | std::mem::take(&mut missed) {
                     let _ = nudge.send(());
