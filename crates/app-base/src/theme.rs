@@ -7,7 +7,8 @@ use gpui_kit::*;
 mod palette;
 
 pub use palette::{
-    AMOLED, LIGHT, Palette, active_palette as palette, build, build_for, preset_palette, set_active,
+    AMOLED, LIGHT, Palette, active_palette as palette, build, build_for, preset_palette,
+    readable_opacity_floor, set_active,
 };
 
 const FONT_FAMILY: &str = "Google Sans Flex";

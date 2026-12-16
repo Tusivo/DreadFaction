@@ -197,6 +197,10 @@ settings:
     flat_chat_list_detail: Gives the chat list the same color as the messages.
     square_bubbles: Square message corners
     square_bubbles_detail: Messages with tighter corners.
+    opacity: "Window opacity"
+    opacity_detail: "Lower shows what is behind the window. The lowest for this theme is {floor}%, to keep text readable."
+    solid_in_use: "Solid while in use"
+    solid_in_use_detail: "The window is see-through only while you are working in another one."
     preset: Theme
     preset_detail: Ready-made looks. Standard follows the color scheme, accent and softness below.
     scheme: Color scheme

@@ -65,6 +65,8 @@ pub fn set_window_icon(window: &Window, png: &[u8]) {
 #[cfg(not(target_os = "linux"))]
 pub fn set_window_icon(_window: &Window, _png: &[u8]) {}
 
+pub fn set_window_opacity(_handle: NativeHandle, _percent: u8) {}
+
 pub fn window_minimized(_handle: NativeHandle) -> bool {
     false
 }

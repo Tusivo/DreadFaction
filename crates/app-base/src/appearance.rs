@@ -10,6 +10,8 @@ const PRESET_KEY: &str = "preset";
 const VARIED_INITIALS_KEY: &str = "varied_initials";
 const FLAT_LIST_KEY: &str = "flat_chat_list";
 const SQUARE_BUBBLES_KEY: &str = "square_bubbles";
+const OPACITY_KEY: &str = "opacity";
+const SOLID_IN_USE_KEY: &str = "solid_in_use";
 pub const ZOOM_STEPS: [f32; 14] = [
     0.5, 0.67, 0.75, 0.8, 0.9, 1., 1.1, 1.25, 1.5, 1.75, 2., 2.5, 3., 4.,
 ];
@@ -219,6 +221,10 @@ pub struct AppearanceSettings {
     /// The chat list in the same color as the messages, without the gray step between them.
     pub flat_chat_list: bool,
     pub square_bubbles: bool,
+    /// How solid the main window is, in percent. The theme may require more than this.
+    pub opacity: u8,
+    /// Whether the window turns fully solid while it is the one being used.
+    pub solid_in_use: bool,
 }
 
 impl Default for AppearanceSettings {
@@ -233,6 +239,8 @@ impl Default for AppearanceSettings {
             varied_initials: false,
             flat_chat_list: false,
             square_bubbles: false,
+            opacity: 100,
+            solid_in_use: true,
         }
     }
 }
@@ -278,7 +286,7 @@ pub fn save(store: &Store, settings: &AppearanceSettings) {
 
 fn serialize(settings: &AppearanceSettings) -> String {
     format!(
-        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}\n{PRESET_KEY}={}\n{VARIED_INITIALS_KEY}={}\n{FLAT_LIST_KEY}={}\n{SQUARE_BUBBLES_KEY}={}",
+        "{APP_ICON_KEY}={}\n{ZOOM_KEY}={}\n{SCHEME_KEY}={}\n{ACCENT_KEY}={}\n{SOFT_KEY}={}\n{PRESET_KEY}={}\n{VARIED_INITIALS_KEY}={}\n{FLAT_LIST_KEY}={}\n{SQUARE_BUBBLES_KEY}={}\n{OPACITY_KEY}={}\n{SOLID_IN_USE_KEY}={}",
         settings.app_icon.key(),
         settings.zoom,
         settings.scheme.key(),
@@ -287,7 +295,9 @@ fn serialize(settings: &AppearanceSettings) -> String {
         settings.preset.key(),
         settings.varied_initials,
         settings.flat_chat_list,
-        settings.square_bubbles
+        settings.square_bubbles,
+        settings.opacity,
+        settings.solid_in_use
     )
 }
 
@@ -334,6 +344,14 @@ fn parse(text: &str) -> AppearanceSettings {
             Some((SQUARE_BUBBLES_KEY, value)) => {
                 settings.square_bubbles = value == "true";
             }
+            Some((OPACITY_KEY, value)) => {
+                if let Ok(percent) = value.parse::<u8>() {
+                    settings.opacity = percent.min(100);
+                }
+            }
+            Some((SOLID_IN_USE_KEY, value)) => {
+                settings.solid_in_use = value != "false";
+            }
             _ => {}
         }
     }
@@ -356,6 +374,8 @@ mod tests {
             varied_initials: true,
             flat_chat_list: true,
             square_bubbles: true,
+            opacity: 85,
+            solid_in_use: false,
         };
         assert_eq!(parse(&serialize(&settings)), settings);
     }
@@ -383,6 +403,8 @@ mod tests {
             varied_initials: true,
             flat_chat_list: true,
             square_bubbles: true,
+            opacity: 85,
+            solid_in_use: false,
         };
         save(&store, &changed);
         assert_eq!(load(&store), changed);

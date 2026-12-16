@@ -1,3 +1,4 @@
+use gpui_kit::component::slider::Slider;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -228,6 +229,7 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             .child(softer)
         })
         .children(look_toggles)
+        .children(opacity_rows(app, &current, cx))
         .child(caption(tr("settings.caption.regional_format")))
         .children(super::regional::rows(app, cx))
         .child(caption(tr("settings.caption.app_icon")))
@@ -236,6 +238,44 @@ pub fn render(app: &Entity<AppState>, cx: &App) -> Div {
             app_icon_detail(),
             icon_tiles,
         ))
+}
+
+/// The see-through slider with its current value, and whether the window turns solid in use.
+fn opacity_rows(app: &Entity<AppState>, current: &AppearanceSettings, cx: &App) -> Vec<AnyElement> {
+    let Some(slider) = active_appearance::opacity_slider(cx) else {
+        return Vec::new();
+    };
+    let floor = app_base::theme::readable_opacity_floor(&app_base::theme::build_for(current));
+    let shown = current.opacity.max(floor);
+    let detail = tr("settings.appearance.opacity_detail").replace("{floor}", &floor.to_string());
+    let title = format!("{}: {shown}%", tr("settings.appearance.opacity"));
+    let row = control_row(
+        &title,
+        &detail,
+        div()
+            .w(px(LANGUAGE_SELECT_WIDTH))
+            .child(Slider::new(&slider)),
+    );
+    let solid = {
+        let app = app.clone();
+        toggle_row(
+            "settings-solid-in-use",
+            tr("settings.appearance.solid_in_use"),
+            tr("settings.appearance.solid_in_use_detail"),
+            theme::text_muted(),
+            current.solid_in_use,
+        )
+        .on_click(move |_, _, cx| {
+            let store = app.read(cx).store.clone();
+            let now = active_appearance::current(cx);
+            let next = AppearanceSettings {
+                solid_in_use: !now.solid_in_use,
+                ..now
+            };
+            active_appearance::set_look(next, &store, cx);
+        })
+    };
+    vec![row.into_any_element(), solid.into_any_element()]
 }
 
 fn choice_group(

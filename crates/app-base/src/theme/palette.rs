@@ -228,6 +228,39 @@ pub fn build_for(settings: &AppearanceSettings) -> Palette {
     palette
 }
 
+/// The lowest opacity, in percent, at which this palette can still be read through a see-through
+/// window, whatever is behind it. The worst cases are a plain white and a plain black backdrop:
+/// text must stay clear of its own background on both, and the backdrop itself must stay faint
+/// enough that writing behind the window does not compete with the writing in it.
+pub fn readable_opacity_floor(palette: &Palette) -> u8 {
+    (60..100)
+        .step_by(5)
+        .find(|percent| readable_at(palette, f64::from(*percent) / 100.))
+        .unwrap_or(100)
+}
+
+/// Text against its background, as contrast ratios.
+const SEEN_THROUGH_TEXT: f64 = 7.;
+const SEEN_THROUGH_MUTED: f64 = 3.;
+/// Black against white behind the window, as it shows through the background.
+const SEEN_THROUGH_GHOST: f64 = 1.6;
+
+fn readable_at(palette: &Palette, opacity: f64) -> bool {
+    const BLACK: u32 = 0x000000;
+    const WHITE: u32 = 0xffffff;
+    let seen = |color: u32, behind: u32| mix(behind, color, opacity);
+    [palette.surface, palette.sidebar]
+        .into_iter()
+        .all(|ground| {
+            contrast(seen(ground, WHITE), seen(ground, BLACK)) <= SEEN_THROUGH_GHOST
+                && [BLACK, WHITE].into_iter().all(|behind| {
+                    let ground = seen(ground, behind);
+                    contrast(seen(palette.foreground, behind), ground) >= SEEN_THROUGH_TEXT
+                        && contrast(seen(palette.text_muted, behind), ground) >= SEEN_THROUGH_MUTED
+                })
+        })
+}
+
 /// The accent, muted into the background far enough that the initials stay readable on it.
 fn initials_color(palette: &Palette) -> u32 {
     let amount = if palette.light { 0.25 } else { 0.3 };
@@ -679,6 +712,23 @@ mod tests {
                         assert!(ratio >= 4.5, "{preset:?} {scheme:?} {accent:?} {ratio:.2}");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn every_look_can_be_faded_a_little_and_stays_readable_at_its_floor() {
+        for preset in Preset::ALL {
+            for scheme in [Scheme::Dark, Scheme::Light] {
+                let palette = build_for(&AppearanceSettings {
+                    preset,
+                    scheme,
+                    ..AppearanceSettings::default()
+                });
+                let floor = readable_opacity_floor(&palette);
+                assert!((60..=95).contains(&floor), "{preset:?} {scheme:?} {floor}");
+                assert!(readable_at(&palette, f64::from(floor) / 100.));
+                assert!(!readable_at(&palette, 0.3), "{preset:?} {scheme:?}");
             }
         }
     }

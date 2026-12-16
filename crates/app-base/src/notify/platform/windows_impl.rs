@@ -280,6 +280,26 @@ pub fn set_hidden_from_capture(handle: NativeHandle, hidden: bool) {
     }
 }
 
+/// Makes the whole window see-through to `percent` solid. At 100 the window goes back to being an
+/// ordinary one, so nothing is paid for a feature that is off.
+pub fn set_window_opacity(handle: NativeHandle, percent: u8) {
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd(handle), GWL_EXSTYLE);
+        let layered = WS_EX_LAYERED.0 as isize;
+        if percent >= 100 {
+            if style & layered != 0 {
+                SetWindowLongPtrW(hwnd(handle), GWL_EXSTYLE, style & !layered);
+            }
+            return;
+        }
+        if style & layered == 0 {
+            SetWindowLongPtrW(hwnd(handle), GWL_EXSTYLE, style | layered);
+        }
+        let alpha = (u32::from(percent) * u32::from(u8::MAX) / 100) as u8;
+        let _ = SetLayeredWindowAttributes(hwnd(handle), COLORREF(0), alpha, LWA_ALPHA);
+    }
+}
+
 pub fn make_window_click_through(window: &Window) {
     if let Some(handle) = native_handle(window) {
         make_click_through(handle);

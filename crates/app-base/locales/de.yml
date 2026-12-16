@@ -197,6 +197,10 @@ settings:
     flat_chat_list_detail: Die Chatliste hat dieselbe Farbe wie die Nachrichten.
     square_bubbles: Eckige Nachrichten
     square_bubbles_detail: Nachrichten mit weniger runden Ecken.
+    opacity: "Deckkraft des Fensters"
+    opacity_detail: "Niedriger zeigt, was hinter dem Fenster liegt. Das Minimum dieses Designs ist {floor}%, damit Text lesbar bleibt."
+    solid_in_use: "Deckend bei Benutzung"
+    solid_in_use_detail: "Das Fenster ist nur durchsichtig, solange du in einem anderen arbeitest."
     preset: Design
     preset_detail: Fertige Designs. Standard folgt dem Farbschema, der Akzentfarbe und der Weichheit darunter.
     scheme: Farbschema

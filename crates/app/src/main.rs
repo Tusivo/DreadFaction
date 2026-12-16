@@ -652,7 +652,8 @@ fn main() {
                     let options = main_window_options(&store, cx);
                     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
                         cx.new(|cx| {
-                            window_placement::track_main_window(store, window, cx);
+                            window_placement::track_main_window(store.clone(), window, cx);
+                            active_appearance::track_window_opacity(store, window, cx);
                             AppShell::new(state, open_target, startup, window, cx)
                         })
                     });
