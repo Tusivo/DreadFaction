@@ -264,6 +264,10 @@ fn colors_of(preset: Preset, light: bool) -> Colors {
             0x2e3440, 0x272c36, 0x3b4252, 0xeceff4, 0xd8dee9, 0xa8b2c4, 0x8693ab, 0x88c0d0,
             0xa3be8c, 0xbf616a, 0xebcb8b,
         ),
+        (Preset::Synthwave, _) => c(
+            0x262335, 0x241b2f, 0x34294f, 0xffffff, 0xf2eef8, 0xb9b3d9, 0x9a9fc4, 0xff7edb,
+            0x72f1b8, 0xfe4450, 0xfede5d,
+        ),
         (Preset::Dracula, _) | (Preset::Standard, _) => c(
             0x282a36, 0x21222c, 0x44475a, 0xf8f8f2, 0xe2e2dc, 0xb7bbd3, 0x959cc0, 0xc9a7f9,
             0x50fa7b, 0xff5555, 0xffb86c,
@@ -316,7 +320,29 @@ pub fn preset_palette(preset: Preset, light: bool) -> Palette {
     p.red_soft = mix(colors.red, text, 0.25);
     p.red_tint = mix(colors.red, text, 0.4);
     p.amber = colors.amber;
+    if preset == Preset::Synthwave {
+        neon(&mut p);
+    }
     p
+}
+
+/// Synthwave is the loud one: a second and third neon color beside the pink, so links, your own
+/// messages, mentions and outlines glow instead of sharing one accent.
+fn neon(p: &mut Palette) {
+    const CYAN: u32 = 0x36f9f6;
+    const YELLOW: u32 = 0xfede5d;
+    const PURPLE: u32 = 0x614d85;
+    p.accent_text = CYAN;
+    p.accent_soft = CYAN;
+    p.own_read = CYAN;
+    p.bubble_own = mix(p.background, p.accent, 0.2);
+    p.bubble_other = mix(p.background, PURPLE, 0.45);
+    p.rule_own = CYAN;
+    p.border = mix(p.background, PURPLE, 0.6);
+    p.border_strong = PURPLE;
+    p.mention_background = mix(p.background, YELLOW, 0.14);
+    p.mention_background_own = mix(p.background, YELLOW, 0.2);
+    p.toast_mention = mix(p.background, YELLOW, 0.1);
 }
 
 fn soften(palette: &mut Palette) {

@@ -147,16 +147,18 @@ pub enum Preset {
     RosePine,
     Nord,
     Dracula,
+    Synthwave,
 }
 
 impl Preset {
-    pub const ALL: [Preset; 6] = [
+    pub const ALL: [Preset; 7] = [
         Preset::Standard,
         Preset::Catppuccin,
         Preset::TokyoNight,
         Preset::RosePine,
         Preset::Nord,
         Preset::Dracula,
+        Preset::Synthwave,
     ];
 
     pub fn key(self) -> &'static str {
@@ -167,6 +169,7 @@ impl Preset {
             Preset::RosePine => "rose-pine",
             Preset::Nord => "nord",
             Preset::Dracula => "dracula",
+            Preset::Synthwave => "synthwave",
         }
     }
 
@@ -182,6 +185,7 @@ impl Preset {
             Preset::RosePine => "Rosé Pine",
             Preset::Nord => "Nord",
             Preset::Dracula => "Dracula",
+            Preset::Synthwave => "Synthwave '84",
         }
     }
 

@@ -151,8 +151,8 @@ impl Store {
         let mut connection = self.lock()?;
         let transaction = connection.transaction()?;
         {
-            let mut update =
-                transaction.prepare_cached("UPDATE chats SET muted = ?2 WHERE id = ?1")?;
+            let mut update = transaction
+                .prepare_cached("UPDATE chats SET muted = ?2 WHERE id = ?1 AND muted IS NOT ?2")?;
             for (chat_id, muted) in states {
                 update.execute(params![chat_id, muted])?;
             }
