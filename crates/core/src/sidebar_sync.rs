@@ -94,6 +94,7 @@ impl<R: Remote> SyncEngine<R> {
             self.keep_set_pictures(&mut records);
             let any_changed = self.any_chat_changed(&records)?;
             self.store.upsert_chats(&records)?;
+            self.keep_bookmarked_unread(&records)?;
             self.store_external_people().await?;
             self.fill_kept_previews(&records)?;
             kept_ids.extend(records.iter().map(|record| record.id.clone()));
@@ -359,6 +360,7 @@ impl<R: Remote> SyncEngine<R> {
     fn store_older_page(&self, my_user_id: &str, page: &ChatsPage) -> Result<()> {
         let (records, hidden) = self.split_page(page, my_user_id)?;
         self.store.upsert_chats(&records)?;
+        self.keep_bookmarked_unread(&records)?;
         self.fill_kept_previews(&records)?;
         self.store.remove_chats(&hidden)?;
         let muted: Vec<(String, bool)> = {

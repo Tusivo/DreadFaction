@@ -671,3 +671,61 @@ async fn mark_unread_from_a_message_backs_up_one_millisecond() {
         created_at.timestamp_millis() - 1
     )));
 }
+
+fn unread(engine: &SyncEngine<Handle>) -> bool {
+    engine.store().chat(CHAT).unwrap().unwrap().unread
+}
+
+/// The server's read horizon stays at the last message when a chat is marked unread.
+fn bookmarked_state(bookmark_ms: i64) -> (String, chatsvc::ReadHorizon) {
+    (
+        CHAT.to_owned(),
+        chatsvc::ReadHorizon {
+            bookmark_ms,
+            bookmark_timestamp_ms: bookmark_ms,
+            bookmark_message_set: bookmark_ms != 0,
+            ..chatsvc::ReadHorizon::default()
+        },
+    )
+}
+
+#[tokio::test]
+async fn a_chat_marked_unread_stays_unread_across_refreshes() {
+    let fake = Arc::new(Fake::default());
+    let engine = chat_engine(&fake, small_pages()).await;
+    assert!(!unread(&engine));
+    let bookmark_ms = (base() + Duration::minutes(2)).timestamp_millis() - 1;
+    *fake.read_states.lock().unwrap() = vec![bookmarked_state(bookmark_ms)];
+    engine.refresh_sidebar().await.unwrap();
+    engine.refresh_sidebar().await.unwrap();
+    assert!(unread(&engine));
+    let stored = engine.store().chat(CHAT).unwrap().unwrap();
+    assert_eq!(
+        stored.last_read_at,
+        DateTime::from_timestamp_millis(bookmark_ms)
+    );
+
+    // Reading it on another device clears the bookmark.
+    *fake.read_states.lock().unwrap() = vec![bookmarked_state(0)];
+    engine.refresh_sidebar().await.unwrap();
+    assert!(!unread(&engine));
+}
+
+#[tokio::test]
+async fn reading_a_chat_just_marked_unread_clears_its_bookmark() {
+    let fake = Arc::new(Fake::default());
+    let engine = chat_engine(&fake, small_pages()).await;
+    engine
+        .mark_unread_from(CHAT, base() + Duration::minutes(2))
+        .await
+        .unwrap();
+    assert!(unread(&engine));
+    engine.mark_read(CHAT).await.unwrap();
+    assert!(!unread(&engine));
+    assert!(
+        fake.calls()
+            .last()
+            .unwrap()
+            .starts_with(&format!("read bookmark {CHAT} 0;"))
+    );
+}

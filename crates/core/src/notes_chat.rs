@@ -103,6 +103,9 @@ impl<R: Remote> SyncEngine<R> {
             self.report(format!("cannot store the notes chat: {error}"));
             return None;
         }
+        if let Err(error) = self.keep_bookmarked_unread(std::slice::from_ref(&record)) {
+            self.report(format!("cannot keep the notes chat unread: {error}"));
+        }
         if needs_messages(&record)
             && let Err(error) = self.fetch_newer(NOTES_CHAT_ID).await
         {

@@ -506,6 +506,7 @@ impl<R: Remote> SyncEngine<R> {
             self.remote
                 .set_read_bookmark(conversation_id, &read_horizon::cleared_bookmark(now))
                 .await?;
+            self.remember_bookmark(conversation_id, 0, now);
         }
         self.store.mark_chat_read(conversation_id, now)?;
         let _ = self.events.send(crate::events::CoreEvent::SidebarChanged);
@@ -565,8 +566,43 @@ impl<R: Remote> SyncEngine<R> {
             Utc::now(),
         );
         self.remote.set_read_bookmark(chat_id, &bookmark).await?;
+        self.remember_bookmark(chat_id, last_read_at.timestamp_millis(), Utc::now());
         self.store.mark_chat_unread(chat_id, last_read_at)?;
         let _ = self.events.send(crate::events::CoreEvent::SidebarChanged);
+        Ok(())
+    }
+
+    /// Keeps the cached state in step with the bookmark just written, until the next refresh reads it.
+    fn remember_bookmark(&self, chat_id: &str, bookmark_ms: i64, now: DateTime<Utc>) {
+        let mut states = self.chat_states.lock().unwrap();
+        let state = states.entry(chat_id.to_owned()).or_default();
+        state.id = chat_id.to_owned();
+        state.read.bookmark_ms = bookmark_ms;
+        state.read.bookmark_timestamp_ms = now.timestamp_millis();
+        state.read.bookmark_message_set = bookmark_ms != 0;
+    }
+
+    /// "Mark as unread" is a bookmark in Teams; the consumption horizon stays at the last message,
+    /// so a chat just saved from the server looks read until the bookmark is applied again.
+    pub(crate) fn keep_bookmarked_unread(&self, records: &[store::ChatRecord]) -> Result<()> {
+        let bookmarked: Vec<(&str, DateTime<Utc>)> = {
+            let states = self.chat_states.lock().unwrap();
+            records
+                .iter()
+                .filter_map(|record| {
+                    let read = &states.get(&record.id)?.read;
+                    let bookmark_ms =
+                        Some(read.bookmark_ms).filter(|ms| *ms > 0 && read.bookmark_message_set)?;
+                    Some((
+                        record.id.as_str(),
+                        DateTime::from_timestamp_millis(bookmark_ms)?,
+                    ))
+                })
+                .collect()
+        };
+        for (chat_id, last_read_at) in bookmarked {
+            self.store.mark_chat_unread(chat_id, last_read_at)?;
+        }
         Ok(())
     }
 
