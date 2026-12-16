@@ -187,7 +187,7 @@ pub fn status_glyph(kind: PresenceKind) -> Option<(&'static str, Hsla)> {
         PresenceKind::Busy => ("status_dot", theme::red()),
         PresenceKind::DoNotDisturb => ("status_dnd", theme::red()),
         PresenceKind::Away => ("status_away", theme::amber()),
-        PresenceKind::OutOfOffice => ("status_dot", theme::out_of_office()),
+        PresenceKind::OutOfOffice => ("status_ring", theme::out_of_office()),
         PresenceKind::Offline => ("status_offline", theme::text_muted()),
         PresenceKind::Unknown => return None,
     })
@@ -196,6 +196,7 @@ pub fn status_glyph(kind: PresenceKind) -> Option<(&'static str, Hsla)> {
 fn presence_badge(kind: PresenceKind, ring: Hsla, outer: f32) -> Option<Div> {
     let inner = outer - 2. * PRESENCE_RING;
     let glyph = match kind {
+        // Teams draws it hollow: a purple ring around a purple arrow.
         PresenceKind::OutOfOffice => div()
             .size(px(inner))
             .rounded_full()
@@ -203,7 +204,20 @@ fn presence_badge(kind: PresenceKind, ring: Hsla, outer: f32) -> Option<Div> {
             .flex()
             .items_center()
             .justify_center()
-            .child(icon(IconName::ArrowLeft, inner - 2., theme::white()))
+            .child(
+                div()
+                    .size(px(inner - 3.))
+                    .rounded_full()
+                    .bg(ring)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon(
+                        IconName::ArrowLeft,
+                        inner - 4.,
+                        theme::out_of_office(),
+                    )),
+            )
             .into_any_element(),
         _ => {
             let (name, color) = status_glyph(kind)?;

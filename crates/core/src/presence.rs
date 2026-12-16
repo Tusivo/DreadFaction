@@ -127,10 +127,17 @@ impl<R: Remote> SyncEngine<R> {
         let _ = self.ensure_display_name().await;
         let my_user_id = self.my_user_id().await?;
         let status = self.remote.own_status(&my_user_id).await?;
+        // Out of office arrives from the calendar, apart from the activity, as it does for
+        // other people.
+        let activity = if status.out_of_office {
+            Some("OutOfOffice")
+        } else {
+            status.activity.as_deref()
+        };
         let changed = self.record_presences(std::iter::once((
             &my_user_id,
             status.availability.as_str(),
-            status.activity.as_deref(),
+            activity,
         )));
         let _ = self
             .events

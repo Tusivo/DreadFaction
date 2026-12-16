@@ -29,6 +29,8 @@ pub(crate) const TITLE_AVATAR_SIZE: f32 = 28.;
 pub(crate) const OWN_AVATAR_DISC: &str = "shell/title-bar/own-status/avatar/disc";
 pub(crate) const SETTINGS_MORE_TAG: &str = "shell/title-bar/settings-more";
 pub(crate) const SIGN_OUT_TAG: &str = "shell/title-bar/own-status/sign-out";
+pub(crate) const OUT_OF_OFFICE_TAG: &str = "shell/title-bar/own-status/out-of-office";
+const OUT_OF_OFFICE_LINES: usize = 6;
 const VIEW_ACCOUNT_URL: &str = "https://myaccount.microsoft.com";
 const TITLE_PRESENCE_SIZE: f32 = 14.;
 const HEADER_AVATAR_SIZE: f32 = 40.;
@@ -233,7 +235,38 @@ fn header(context: &MenuContext, cx: &App) -> Div {
                         .note
                         .clone()
                         .map(|note| line(note, theme::text_soft())),
+                )
+                .children(
+                    context
+                        .status
+                        .out_of_office
+                        .then(|| out_of_office_box(&context.status)),
                 ),
+        )
+}
+
+/// The automatic reply set in Outlook, as Teams shows it on your own card.
+fn out_of_office_box(status: &PresenceStatus) -> Div {
+    let message = status
+        .out_of_office_note
+        .clone()
+        .unwrap_or_else(|| PresenceKind::OutOfOffice.label().to_owned());
+    div()
+        .debug_selector(|| OUT_OF_OFFICE_TAG.into())
+        .w_full()
+        .mt(px(6.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .bg(theme::out_of_office().opacity(0.14))
+        .text_size(px(12.))
+        .line_height(relative(1.4))
+        .text_color(theme::text())
+        .child(
+            div()
+                .line_clamp(OUT_OF_OFFICE_LINES)
+                .text_ellipsis()
+                .child(message),
         )
 }
 

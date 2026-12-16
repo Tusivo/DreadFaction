@@ -1564,6 +1564,31 @@ mod frames {
     ];
 
     #[gpui_kit::test]
+    fn the_own_status_menu_shows_the_out_of_office_reply(cx: &mut TestAppContext) {
+        let (handle, _) = mount_prepared(cx, |state, cx| {
+            state.update(cx, |state, _| {
+                state.own_status.out_of_office = true;
+                state.own_status.out_of_office_note =
+                    Some("Back on Monday. For anything urgent, ask the team. ".repeat(8));
+            })
+        });
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.simulate_resize(size(px(1280.), px(800.)));
+        collect(&mut visual, None);
+        let own_status = visual
+            .debug_bounds(OWN_STATUS)
+            .expect("own status button rendered");
+        visual.simulate_click(own_status.center(), Default::default());
+        collect(&mut visual, Some(MENU));
+        let menu = visual.debug_bounds(MENU).expect("status menu open");
+        let reply = visual
+            .debug_bounds(crate::views::status_menu::OUT_OF_OFFICE_TAG)
+            .expect("out of office reply shown");
+        assert!(reply.left() >= menu.left() && reply.right() <= menu.right());
+        assert!(reply.bottom() <= menu.bottom());
+    }
+
+    #[gpui_kit::test]
     fn an_update_check_closes_settings_and_points_at_the_button(cx: &mut TestAppContext) {
         let (handle, state) = mount(cx);
         let mut visual = VisualTestContext::from_window(handle, cx);

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use chrono::Duration;
 use graph::Presence;
-use teams_core::{Availability, CoreEvent, SyncConfig};
+use teams_core::{Activity, Availability, CoreEvent, SyncConfig};
 
 use super::common::*;
 
@@ -162,6 +162,22 @@ async fn setting_own_availability_writes_then_reads_back_and_announces() {
         CoreEvent::PresenceStatusChanged(status) if status.availability == "Busy"
     ));
     assert_eq!(events.try_recv().unwrap(), CoreEvent::PresenceChanged);
+}
+#[tokio::test]
+async fn my_own_out_of_office_survives_a_status_read() {
+    let fake = Arc::new(Fake::default());
+    *fake.own_status_answer.lock().unwrap() = chatsvc::PresenceStatus {
+        availability: "Available".into(),
+        activity: Some("Available".into()),
+        out_of_office: true,
+        ..chatsvc::PresenceStatus::default()
+    };
+    let engine = engine_with(&fake, SyncConfig::default());
+    engine.refresh_own_status().await.unwrap();
+    assert_eq!(
+        engine.presence(ME).unwrap().activity,
+        Some(Activity::OutOfOffice)
+    );
 }
 #[tokio::test]
 async fn setting_the_own_note_forwards_the_note() {
